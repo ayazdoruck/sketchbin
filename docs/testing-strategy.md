@@ -4,8 +4,8 @@
 
 `npm test` runs `vitest run` against the engine layer only — the parts of the
 codebase with zero React/DOM dependency, so they test pure logic directly and
-fast (the whole suite runs in well under a second). As of this writing: **28
-tests across 5 files, all passing**.
+fast (the whole suite runs in well under a second). As of this writing: **43
+tests across 6 files, all passing**.
 
 | File | What it covers |
 |---|---|
@@ -14,13 +14,24 @@ tests across 5 files, all passing**.
 | `engine/history/__tests__/historyManager.test.ts` | push/undo/redo round trip, redo-stack invalidation on a new push, `cancelLast`, undo-on-empty-stack, eviction at the configured size limit |
 | `engine/elements/__tests__/resize.test.ts` | `resizeBox` for a single-edge handle, a handle that also moves the origin corner, aspect-ratio lock, the minimum-size floor, and resize-from-center (Alt-drag) |
 | `engine/elements/__tests__/bindings.test.ts` | `createBindingForPoint`/`resolveBindingPoint` round-trip and out-of-bounds clamping, `computeBoundArrowUpdates` correctly re-anchoring a bound arrow after its shape moves, and a no-op case when nothing relevant moved |
+| `engine/tools/__tests__/toolController.test.ts` | Drives `ToolController` directly (no DOM/React — see `architecture.md` §1): all four rectangle drag directions, zero-size click, negative coordinates, direction-independence under a stressed zoom+scroll viewport, the rotation/resize-handle zoom bug described below at zoom 1 / 2.37 / 0.35, group-resize at non-1 zoom, and reverse-drag parity for diamond/ellipse/line/arrow |
 
-These were not written as an afterthought: writing the resize-from-center test
-is what caught a real bug (the Alt-drag "resize symmetrically about the
-center" math was growing the box by the dragged delta instead of twice the
-dragged delta) before it reached manual QA — the test, the fix, and its
-confirmation in a live browser session are all part of this project's history,
-not a retrofitted test suite written to match already-"working" code.
+These were not written as an afterthought. Two real bugs were caught this way
+before (or instead of relying solely on) manual QA:
+
+- The Alt-drag "resize symmetrically about the center" math was growing the
+  box by the dragged delta instead of twice the dragged delta — caught by
+  `resize.test.ts`, fixed, then confirmed live.
+- Selection-handle hit-testing (`ToolController`) used fixed, un-zoomed
+  constants for the rotation-handle offset and (less severely) the resize-
+  handle radius, while the renderer that draws those same handles correctly
+  divided both by zoom — meaning the rotation handle became unclickable at any
+  zoom other than exactly 1.0. This was found during a deliberate, zoom-level
+  audit of the rectangle/shape tools (triggered by a "fix the rectangle tool"
+  request), not by accident, and is now covered by
+  `toolController.test.ts` at three different zoom levels so it cannot
+  regress silently again. Full root-cause writeup in `progress.md`'s Priority
+  1 entry.
 
 ## 2. Manual / interactive verification
 
@@ -65,18 +76,57 @@ actually seen as "down" — a limitation of simulating pointer input via
 This is recorded here because it is a trap for anyone else black-box-testing
 this app (or any canvas app using pointer capture) via raw synthetic events.
 
-## 3. A real bug this process found and fixed
+A second, related trap: after calling a store setter (e.g. `setViewport`)
+from outside a React event handler, dispatching a synthetic pointer event
+*in the same synchronous script* can still observe the *previous* render's
+closure (`CanvasStage`'s `viewport` variable, captured at render time) if
+React hasn't re-rendered yet — React does not re-render synchronously in
+response to a Zustand `set()`. A short wait (even a plain `setTimeout`) between
+changing shared state and dispatching the next interaction avoids false
+negatives from this. This is exactly what produced an initially-terrifying
+but ultimately spurious "coordinate conversion is completely broken at zoom"
+result during the Priority 1 audit, before the wait was added and the result
+reversed.
 
-Testing `Ctrl`+wheel zoom turned up a genuine defect: React attaches `onWheel`
-as a **passive** listener by default, so `event.preventDefault()` inside the
-JSX `onWheel` handler silently failed (logged as "Unable to preventDefault
-inside passive event listener invocation"), meaning the browser's own
-page-zoom could fire alongside Sketchbin's canvas zoom. Fixed by attaching a
-native, non-passive `wheel` listener in a `useEffect`
-(`components/Canvas/CanvasStage.tsx`) instead of relying on React's synthetic
-event. Confirmed fixed by checking the console was clean on a fresh page load
-and re-verifying `Ctrl`+wheel zoom and plain-wheel pan both still worked
-correctly afterward.
+**A permanent dev-only QA hook**: `src/debug/devTools.ts`, installed from
+`main.tsx`, exposes the live `sceneStore`/`uiStore` instances as
+`window.__sketchbinDev` — but only when `import.meta.env.DEV` is true, so it
+does not exist in a production build. Earlier sessions repeatedly added and
+then manually removed an equivalent inline hook for one-off testing; given
+how much more interactive QA this project now needs (cloud sync, auth,
+collaboration), it was promoted to a small permanent, documented utility
+instead. Importing the store modules a *second* time via a separate
+`import()` call (e.g. from the browser console) instead of using this hook
+creates a disconnected second store instance with its own in-memory state —
+any mutation through it silently has no effect on the running app, which is
+easy to mistake for a bug in the app itself. Always use
+`window.__sketchbinDev`, never a fresh `import()`, when driving the app from
+outside its own React tree.
+
+## 3. Real bugs this process found and fixed
+
+**Passive wheel listener.** Testing `Ctrl`+wheel zoom turned up a genuine
+defect: React attaches `onWheel` as a **passive** listener by default, so
+`event.preventDefault()` inside the JSX `onWheel` handler silently failed
+(logged as "Unable to preventDefault inside passive event listener
+invocation"), meaning the browser's own page-zoom could fire alongside
+Sketchbin's canvas zoom. Fixed by attaching a native, non-passive `wheel`
+listener in a `useEffect` (`components/Canvas/CanvasStage.tsx`) instead of
+relying on React's synthetic event. Confirmed fixed by checking the console
+was clean on a fresh page load and re-verifying `Ctrl`+wheel zoom and
+plain-wheel pan both still worked correctly afterward.
+
+**Zoom-unaware selection-handle hit-testing.** A dedicated audit of the
+rectangle/shape tools across every zoom level (not just the default) found
+that `ToolController`'s hit-testing for the resize handles, and especially the
+rotation handle, used fixed scene-space constants that the renderer — drawing
+the same handles — correctly divided by zoom. At zoom exactly 1.0 the two
+computations agreed by coincidence, hiding the bug from all prior manual
+testing; at any other zoom, the rotation handle in particular became
+unclickable. Fixed in `engine/tools/toolController.ts`
+(`handleHitRadius`/`handleRotationOffset`, both zoom-aware now) and locked in
+by `toolController.test.ts` at three different zoom levels. Full writeup in
+`progress.md`'s Priority 1 mission entry.
 
 ## 4. Responsive / viewport testing
 

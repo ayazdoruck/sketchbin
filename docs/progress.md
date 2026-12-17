@@ -203,3 +203,110 @@ see below; a one-click manual step remains)
 - **Next action**: none from this session's side; the manual import step
   above is the only remaining action, and is the user's to take (or to
   re-delegate once broader Vercel permission is granted).
+
+---
+
+# Master Product Enhancement Mission
+
+Starting here, progress is tracked against the mission's own Priority 1–6
+phases. The mission is explicit that work should proceed in controlled phases
+rather than attempting everything at once — each phase below is reported
+separately, honestly, as it is actually completed.
+
+## Priority 1 — Stabilization
+
+**Status**: Completed
+
+### 1. Audit performed
+
+Re-inspected the existing codebase (`src/engine/**`, `src/state/**`,
+`src/components/**`), confirmed `tsc -b` / `npm test` / `npm run build` were
+all clean at the start of this phase, and added a permanent (dev-only,
+`import.meta.env.DEV`-gated, dead in production) debug hook,
+`src/debug/devTools.ts`, exposing the live `sceneStore`/`uiStore` instances on
+`window.__sketchbinDev`. This was necessary because importing the store
+modules a second time from outside the app's own module graph (e.g. from a
+browser-console `import()`) creates a *second, disconnected* store instance —
+a trap worth documenting so a future session doesn't waste time on it, same as
+the pointer-id lesson in the existing "methodological note" below.
+
+### 2. Rectangle tool — investigated, one real bug found and fixed
+
+Rather than assume a cause, every scenario the mission lists was actually
+exercised against the running app via real dispatched pointer events and
+store-state assertions:
+
+- All four drag directions (top-left→bottom-right, the reverse, and both
+  single-axis reversals) — **correct**, identical resulting geometry.
+- Zero-size click (no drag) — **correct**, falls back to a sensible default
+  size.
+- Negative scene coordinates (reached by panning/zooming first) — **correct**.
+- Different zoom levels and after panning — **one real bug found here**.
+- Resizing and moving after creation — **correct**.
+- Multi-element (group) resize — **correct**, including at non-1 zoom.
+- Rotation — **one real bug found here** (see below).
+- Undo/redo integration — **correct** (already covered by the previous
+  session's manual verification and is now additionally covered by the new
+  automated suite's setup/teardown of scene state).
+
+**The actual bug**: `ToolController`'s selection-handle hit-testing
+(`startSelectionDrag` and `getCursorHint` in `engine/tools/toolController.ts`)
+hit-tested the resize handles and, much more severely, the **rotation
+handle**, using fixed screen-space-style constants (a radius of `10` scene
+units, and the raw `ROTATION_HANDLE_OFFSET` constant of `30`) that were never
+divided by the current zoom level — while the selection overlay that *draws*
+those same handles (`engine/render/sceneRenderer.ts#drawSelectionOverlay`)
+correctly divides both by zoom. At zoom exactly 1.0 the two computations
+happen to agree, which is exactly why this was never caught during the
+previous session's manual testing (always done at the default zoom): at any
+other zoom, the drawn rotation handle and the hit-tested rotation handle were
+at two different scene-space positions (the gap grows with zoom — e.g. at
+zoom 2.37 the drawn handle sits ~12.7 scene units above the shape while the
+hit-test was still looking ~30 units above it), so clicking the visible handle
+at any non-default zoom silently failed to start a rotation. The resize
+handles had the same class of bug but were masked by an overly generous fixed
+radius at most zoom levels — meaning their hit area quietly grew or shrank
+out of sync with their drawn size instead of failing outright.
+
+**Fix**: `engine/tools/toolController.ts` now computes
+`handleHitRadius(zoom)` and `handleRotationOffset(zoom)` — both dividing by
+the live `uiStore` zoom, mirroring the renderer's own formulas exactly (plus a
+small constant padding on the hit radius for a comfortable, slightly more
+forgiving click target than the drawn handle, which is normal hit-target UX
+practice). Both call sites were updated.
+
+**Other shape tools**: diamond, ellipse, line, and arrow share the exact same
+`ToolController` code paths for drag-direction handling (they only differ in
+which element factory is called), so as expected they were unaffected by
+geometry bugs — verified directly rather than assumed, via the same
+reverse-drag test for each.
+
+**Performance**: 300 hachure-filled RoughJS rectangles were added directly to
+the scene and redrawn with no console errors and no visible artifacts — a
+basic sanity check, not a rigorous benchmark (see `testing-strategy.md` for
+what remains unbenchmarked).
+
+### 3. Regression tests added
+
+`src/engine/tools/__tests__/toolController.test.ts` (new) exercises
+`ToolController` directly — no DOM, no React, just the store + controller,
+which is possible precisely because the engine layer has no framework
+dependency (see `architecture.md` §1). It covers: all four rectangle drag
+directions, the zero-size-click case, negative coordinates, direction-
+independence at a stressed zoom+scroll viewport, the rotation-handle bug at
+zoom 1 / 2.37 / 0.35 (all three would have failed before the fix — zoom 1 is
+kept as a baseline to prove the test itself is correct, not just order-
+dependent), group-resize at a non-1 zoom, and reverse-drag parity for
+diamond/ellipse/line/arrow. Full suite: **43/43 passing** (28 from the
+previous session plus 15 new).
+
+### 4. Files changed
+
+`src/engine/tools/toolController.ts` (bug fix),
+`src/engine/tools/__tests__/toolController.test.ts` (new),
+`src/debug/devTools.ts` (new), `src/main.tsx` (installs the dev tools hook).
+
+### 5. Next action
+
+Proceed to Priority 2 (product experience: animation system, UI polish,
+responsive layout, themes) — see the next entry.

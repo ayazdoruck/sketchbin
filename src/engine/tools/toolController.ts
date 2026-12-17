@@ -13,7 +13,18 @@ import { normalizeRelativePoints, rotatedElementBounds, mergeBounds } from '../g
 import { findHandleAt, hitTestElement, hitTestElementFill, elementsIntersectRect, type ResizeHandle } from '../geometry/hitTest'
 import { rotatePoint } from '../geometry/vector'
 import { resizeBox, scalePoints, snapAngle, type ResizeBox } from '../elements/resize'
-import { ROTATION_HANDLE_OFFSET } from '../render/sceneRenderer'
+import { HANDLE_SIZE, ROTATION_HANDLE_OFFSET } from '../render/sceneRenderer'
+
+/**
+ * Handle hit-test geometry must scale with zoom exactly like the selection overlay draws it
+ * (`sceneRenderer.ts#drawSelectionOverlay`), or a handle that is visually at one position gets
+ * hit-tested at another — at zoom 1 the error is zero (masking the bug), but at any other zoom the
+ * rotation handle in particular becomes unclickable. A few extra scene units of padding (converted
+ * through zoom) keeps the click target comfortably larger than the drawn handle, matching normal
+ * hit-target UX conventions.
+ */
+const handleHitRadius = (zoom: number): number => (HANDLE_SIZE / 2 + 4) / zoom
+const handleRotationOffset = (zoom: number): number => ROTATION_HANDLE_OFFSET / zoom
 import { computeBoundArrowUpdates, createBindingForPoint, findBindableShapeAt } from '../elements/bindings'
 
 export interface PointerInfo {
@@ -144,7 +155,8 @@ export class ToolController {
       const angle = selected.length === 1 ? selected[0].angle : 0
       const center = { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 }
       const localPoint = angle === 0 ? info.scenePoint : rotatePoint(info.scenePoint, center, -angle)
-      const handle = findHandleAt(localPoint, bounds, 0, 10, ROTATION_HANDLE_OFFSET)
+      const zoom = useUiStore.getState().viewport.zoom
+      const handle = findHandleAt(localPoint, bounds, 0, handleHitRadius(zoom), handleRotationOffset(zoom))
 
       if (handle === 'rotation' && selected.length === 1) {
         scene.beginHistoryEntry()
@@ -454,7 +466,8 @@ export class ToolController {
     const angle = selected.length === 1 ? selected[0].angle : 0
     const center = { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 }
     const localPoint = angle === 0 ? point : rotatePoint(point, center, -angle)
-    const handle = findHandleAt(localPoint, bounds, 0, 10, ROTATION_HANDLE_OFFSET)
+    const zoom = useUiStore.getState().viewport.zoom
+    const handle = findHandleAt(localPoint, bounds, 0, handleHitRadius(zoom), handleRotationOffset(zoom))
     if (handle === 'rotation') return 'grab'
     if (handle === 'n' || handle === 's') return 'ns-resize'
     if (handle === 'e' || handle === 'w') return 'ew-resize'

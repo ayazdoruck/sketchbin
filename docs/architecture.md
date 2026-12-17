@@ -102,6 +102,10 @@ src/
 
   hooks/useKeyboardShortcuts.ts   Global keyboard shortcut handling
 
+  debug/devTools.ts               Dev-only (import.meta.env.DEV-gated) hook
+                                  exposing the live stores on window for QA;
+                                  dead code in production builds
+
   styles/tokens.css, global.css   Design tokens (CSS custom properties) + reset
 ```
 
