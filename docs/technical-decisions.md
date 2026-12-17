@@ -210,3 +210,79 @@ weight with no functional gain — directly in service of the brief's "no
 unnecessary dependencies" requirement. The icon set is also, independently,
 required to be original rather than reused from the reference product's own
 iconography.
+
+## 11. "Double arrow" via general start/end arrowhead controls, not a dedicated tool
+
+**Chosen**: the properties panel exposes both "Arrowhead start" and
+"Arrowhead end" controls (`PropertiesPanel.tsx`) for any line/arrow, backed by
+`startArrowhead`/`endArrowhead` defaults now stored on `uiStore.style` (used
+by `createLinear` whenever a new Arrow is drawn). Setting both ends to "Arrow"
+produces a double-headed arrow.
+
+**Alternatives considered**: a separate "Double Arrow" toolbar button/tool, as
+listed in the brief's shape toolkit (§5.1). Rejected because the toolbar
+already carries 14 tools and had just needed a horizontal-scroll fix for
+narrow viewports (Priority 1) — adding single-purpose variant tools for what
+is really just "both ends of the existing Arrow tool set the same way" makes
+the toolbar worse for a capability the properties panel already covers more
+generally (any arrowhead combination, not just double-plain-arrows).
+
+**A bug this surfaced and fixed**: the pre-existing "Arrowhead end" control
+was visible and clickable while the Arrow tool was active with nothing yet
+selected, but silently did nothing in that state (`applyElementPatch`
+early-returned without a selection) — a dead control, violating the project's
+own "every visible control must perform its advertised action" rule. Fixed by
+routing both arrowhead controls through the same `applyStyle` path every other
+style control already uses, which updates `uiStore.style` (so it now
+correctly affects the *next* arrow drawn) and the current selection when one
+exists.
+
+## 12. New shapes (Triangle, Star) share rendering/hit-testing geometry
+
+**Chosen**: `engine/geometry/polygonShapes.ts` computes each shape's vertex
+list once (`trianglePoints`, `starPoints`), consumed by both the renderer
+(`shapeRenderers.ts#drawPolygonShape`, also now shared with Diamond) and
+hit-testing (`hitTest.ts`, via a generic `pointInPolygon` ray-cast added to
+`geometry/vector.ts`). Diamond was refactored onto the same shared
+`drawPolygonShape` helper rather than leaving three near-identical
+clean/sketchy branch pairs.
+
+**Why this matters for the star specifically**: a star is concave, so the
+cheap "is the point within the bounding box" tests used by Rectangle/Ellipse/
+Diamond would be visibly wrong — clicking in the empty notch between two
+points would incorrectly select the shape. Using the same real vertex list for
+hit-testing as for rendering guarantees they can never disagree, and is
+covered by a regression test (`geometry/__tests__/polygonShapes.test.ts`)
+asserting the notch point is correctly *outside* the shape.
+
+**Star point count / inner-radius ratio are fixed constants**, not a
+per-element property with properties-panel controls — a deliberate scope
+decision (one well-executed shape over a configurable-but-half-finished one),
+consistent with how `roughness` stayed a two-state enum rather than a
+continuous slider.
+
+## 13. A genuine PNG-export transparency bug, found while adding canvas background customization
+
+While wiring up the new "Canvas background" setting, inspection of the
+existing `exportToPng` revealed it never actually produced a transparent PNG:
+`renderScene` always filled the canvas with an opaque theme color first, and
+the export function's separate "composite a background color on top unless
+`'transparent'`" step could only ever add a backdrop *under* already-opaque
+pixels — which does nothing visible. Exported "transparent" PNGs had silently
+always been opaque light-paper-colored images.
+
+**Fix**: `RenderOptions.canvasBackgroundColor` now accepts `null` to mean
+*genuinely* paint nothing (`ctx.clearRect` instead of `ctx.fillRect`), and
+`exportToPng` passes `null` exactly when the caller asked for `'transparent'`,
+removing the old two-canvas compositing dance entirely (a literal requested
+color is now painted directly in the single `renderScene` pass). Verified by
+decoding an exported PNG and reading back an actual pixel's alpha channel
+(`0`, confirmed in a live browser check) rather than just checking the export
+didn't throw.
+
+**Consequence for the new feature**: a drawing's own `canvasBackgroundColor`
+happens to share the exact same shape ('transparent' | literal color) as
+`exportToPng`'s `backgroundColor` parameter, so `StatusBar.tsx` passes it
+straight through with no translation — a drawing with no customized
+background still exports transparent (useful for pasting elsewhere); one with
+a customized background exports with that literal color.

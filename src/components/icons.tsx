@@ -29,6 +29,25 @@ export const DiamondIcon = () => (
   </svg>
 )
 
+export const TriangleIcon = () => (
+  <svg {...base}>
+    <path d="M12 4l9 16H3z" />
+  </svg>
+)
+
+export const StarIcon = () => (
+  <svg {...base}>
+    <path d="M12 3.5l2.47 5.18 5.53.63-4.1 3.9 1.07 5.54L12 15.9l-4.97 2.85 1.07-5.54-4.1-3.9 5.53-.63z" />
+  </svg>
+)
+
+export const StickyNoteIcon = () => (
+  <svg {...base}>
+    <path d="M5 4h10l4 4v12H5z" />
+    <path d="M15 4v4h4" />
+  </svg>
+)
+
 export const EllipseIcon = () => (
   <svg {...base}>
     <ellipse cx="12" cy="12" rx="8" ry="6.5" />

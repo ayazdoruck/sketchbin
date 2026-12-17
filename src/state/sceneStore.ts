@@ -16,6 +16,11 @@ interface SceneState {
   elementOrder: string[]
   selectedIds: string[]
   editingTextId: string | null
+  /** 'transparent' means "use the current theme's default canvas color" (see sceneRenderer.ts) —
+   * otherwise a literal CSS color the user picked via the app menu's "Canvas background" control.
+   * Saved/exported with the drawing, like Excalidraw's own canvas background; deliberately *not*
+   * part of undo/redo history, same as viewport pan/zoom — it's a document setting, not an edit. */
+  canvasBackgroundColor: string
   version: number
 
   getSelectedElements: () => SketchElement[]
@@ -26,7 +31,8 @@ interface SceneState {
   updateElement: (id: string, patch: Partial<SketchElement>) => void
   updateElements: (updates: Array<{ id: string; patch: Partial<SketchElement> }>) => void
   removeElements: (ids: string[]) => void
-  replaceScene: (elements: ElementMap, elementOrder: string[]) => void
+  replaceScene: (elements: ElementMap, elementOrder: string[], canvasBackgroundColor?: string) => void
+  setCanvasBackgroundColor: (color: string) => void
 
   setSelectedIds: (ids: string[]) => void
   toggleSelected: (id: string, additive: boolean) => void
@@ -79,6 +85,7 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   elementOrder: [],
   selectedIds: [],
   editingTextId: null,
+  canvasBackgroundColor: 'transparent',
   version: 0,
 
   getSelectedElements: () => {
@@ -135,10 +142,18 @@ export const useSceneStore = create<SceneState>((set, get) => ({
       }
     }),
 
-  replaceScene: (elements, elementOrder) => {
+  replaceScene: (elements, elementOrder, canvasBackgroundColor) => {
     history.clear()
-    set((s) => ({ elements, elementOrder, selectedIds: [], editingTextId: null, version: s.version + 1 }))
+    set((s) => ({
+      elements,
+      elementOrder,
+      selectedIds: [],
+      editingTextId: null,
+      canvasBackgroundColor: canvasBackgroundColor ?? 'transparent',
+      version: s.version + 1,
+    }))
   },
+  setCanvasBackgroundColor: (color) => set({ canvasBackgroundColor: color }),
 
   setSelectedIds: (ids) => set({ selectedIds: [...new Set(ids)] }),
   toggleSelected: (id, additive) =>

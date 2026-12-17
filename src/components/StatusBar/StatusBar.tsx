@@ -7,12 +7,16 @@ import { usePresence } from '../../hooks/usePresence'
 import { CheckIcon, DownloadIcon, MenuIcon, MoonIcon, RedoIcon, SunIcon, TrashIcon, UndoIcon, UploadIcon } from '../icons'
 import styles from './StatusBar.module.css'
 
+const CANVAS_BACKGROUNDS = ['transparent', '#ffffff', '#f5f5f4', '#fef3c7', '#e0f2fe', '#1e1e2e']
+
 export const StatusBar = () => {
   const [menuOpen, setMenuOpen] = useState(false)
   const { shouldRender: menuShouldRender, isVisible: menuVisible } = usePresence(menuOpen, 120)
   const elements = useSceneStore((s) => s.elements)
   const elementOrder = useSceneStore((s) => s.elementOrder)
   const selectedIds = useSceneStore((s) => s.selectedIds)
+  const canvasBackgroundColor = useSceneStore((s) => s.canvasBackgroundColor)
+  const setCanvasBackgroundColor = useSceneStore((s) => s.setCanvasBackgroundColor)
   const undo = useSceneStore((s) => s.undo)
   const redo = useSceneStore((s) => s.redo)
   const canUndo = useSceneStore((s) => s.canUndo())
@@ -30,13 +34,17 @@ export const StatusBar = () => {
   const closeMenu = () => setMenuOpen(false)
 
   const handleExportJson = () => {
-    downloadBlob(exportToJson(elements, elementOrder), 'sketchbin-drawing.sketchbin.json')
+    downloadBlob(exportToJson(elements, elementOrder, canvasBackgroundColor), 'sketchbin-drawing.sketchbin.json')
     closeMenu()
   }
 
   const handleExportPng = async () => {
     try {
-      const blob = await exportToPng(elements, elementOrder, selectedIds, 'transparent')
+      // scene.canvasBackgroundColor is 'transparent' when the user hasn't customized it (export
+      // stays a clean transparent PNG, the useful default for pasting elsewhere) or a literal color
+      // when they have (export then honors their deliberate customization) — exportToPng's own
+      // `backgroundColor` parameter uses that exact same shape, so no translation is needed here.
+      const blob = await exportToPng(elements, elementOrder, selectedIds, canvasBackgroundColor)
       downloadBlob(blob, 'sketchbin-drawing.png')
     } catch {
       setStatusMessage('PNG export failed.')
@@ -45,7 +53,7 @@ export const StatusBar = () => {
   }
 
   const handleExportSvg = () => {
-    downloadBlob(exportToSvg(elements, elementOrder, 'transparent'), 'sketchbin-drawing.svg')
+    downloadBlob(exportToSvg(elements, elementOrder, canvasBackgroundColor), 'sketchbin-drawing.svg')
     closeMenu()
   }
 
@@ -59,12 +67,13 @@ export const StatusBar = () => {
       if (!file) return
       try {
         const text = await file.text()
-        const imported = parseSketchbinJson(text)
-        const idMap = new Map(imported.map((el) => [el.id, generateId()]))
-        const remapped = imported.map((el) => ({ ...el, id: idMap.get(el.id)! }))
+        const parsed = parseSketchbinJson(text)
+        const idMap = new Map(parsed.elements.map((el) => [el.id, generateId()]))
+        const remapped = parsed.elements.map((el) => ({ ...el, id: idMap.get(el.id)! }))
         replaceScene(
           Object.fromEntries(remapped.map((el) => [el.id, el])),
           remapped.map((el) => el.id),
+          parsed.canvasBackgroundColor,
         )
         setStatusMessage(`Imported ${remapped.length} element${remapped.length === 1 ? '' : 's'}.`)
       } catch (err) {
@@ -117,6 +126,27 @@ export const StatusBar = () => {
               <button type="button" className={styles.menuItem} onClick={toggleGrid}>
                 ⊞ {isGridVisible ? 'Hide grid' : 'Show grid'}
               </button>
+              <div className={styles.menuSectionLabel}>Canvas background</div>
+              <div className={styles.swatchRow}>
+                {CANVAS_BACKGROUNDS.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    className={`${styles.swatch} ${color === 'transparent' ? styles.swatchTransparent : ''}`}
+                    style={color === 'transparent' ? undefined : { background: color }}
+                    data-active={canvasBackgroundColor === color}
+                    title={color === 'transparent' ? 'Theme default' : color}
+                    onClick={() => setCanvasBackgroundColor(color)}
+                  />
+                ))}
+                <input
+                  type="color"
+                  className={styles.colorInput}
+                  value={canvasBackgroundColor.startsWith('#') ? canvasBackgroundColor : '#ffffff'}
+                  onChange={(e) => setCanvasBackgroundColor(e.target.value)}
+                  title="Custom canvas background"
+                />
+              </div>
               <button
                 type="button"
                 className={styles.menuItem}

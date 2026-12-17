@@ -4,8 +4,8 @@
 
 `npm test` runs `vitest run` against the engine layer only — the parts of the
 codebase with zero React/DOM dependency, so they test pure logic directly and
-fast (the whole suite runs in well under a second). As of this writing: **43
-tests across 6 files, all passing**.
+fast (the whole suite runs in well under a second). As of this writing: **53
+tests across 8 files, all passing**.
 
 | File | What it covers |
 |---|---|
@@ -15,6 +15,8 @@ tests across 6 files, all passing**.
 | `engine/elements/__tests__/resize.test.ts` | `resizeBox` for a single-edge handle, a handle that also moves the origin corner, aspect-ratio lock, the minimum-size floor, and resize-from-center (Alt-drag) |
 | `engine/elements/__tests__/bindings.test.ts` | `createBindingForPoint`/`resolveBindingPoint` round-trip and out-of-bounds clamping, `computeBoundArrowUpdates` correctly re-anchoring a bound arrow after its shape moves, and a no-op case when nothing relevant moved |
 | `engine/tools/__tests__/toolController.test.ts` | Drives `ToolController` directly (no DOM/React — see `architecture.md` §1): all four rectangle drag directions, zero-size click, negative coordinates, direction-independence under a stressed zoom+scroll viewport, the rotation/resize-handle zoom bug described below at zoom 1 / 2.37 / 0.35, group-resize at non-1 zoom, and reverse-drag parity for diamond/ellipse/line/arrow |
+| `engine/geometry/__tests__/polygonShapes.test.ts` | `trianglePoints`/`starPoints` vertex shape, and — the important one — that a point in the **concave notch** between two star tips is correctly outside the shape (proves the hit-test isn't just a bounding-box check) |
+| `engine/geometry/__tests__/hitTest.test.ts` | Locked-element semantics: `hitTestElement`/`hitTestElementFill` skip a locked element by default and find it with `includeLocked: true` (the context-menu path), unlocked elements are unaffected, and `elementsIntersectRect` (marquee) excludes locked elements |
 
 These were not written as an afterthought. Two real bugs were caught this way
 before (or instead of relying solely on) manual QA:
@@ -62,6 +64,19 @@ events and store-state/pixel assertions (not visual inspection alone):
   restart
 - Keyboard-shortcuts and clear-canvas dialogs
 - Narrow-viewport (375px) usability (see §4)
+- Triangle/Star/Sticky-note drawing, including clicking in a star's concave
+  notch to confirm it does *not* select the (transparent-fill) shape there
+- Lock → left-click no longer selects it → right-click still does and offers
+  "Unlock" → Delete (button and keyboard) skip it while locked
+- Cut (`Ctrl+X` and the context-menu entry)
+- Setting both arrowhead ends to "Arrow" with no selection, then drawing a new
+  arrow, confirming it has arrowheads on both ends
+- Canvas background: set a custom color, confirmed the live canvas repaints,
+  confirmed it survives a reload, confirmed an exported PNG with no
+  customization decodes to an actually-transparent pixel (not just "didn't
+  throw" — see the bug noted in §3)
+- The animation-system toggles and dialogs from Priority 2, re-confirmed
+  still working after these changes
 
 ### A methodological note worth recording
 
@@ -127,6 +142,35 @@ unclickable. Fixed in `engine/tools/toolController.ts`
 (`handleHitRadius`/`handleRotationOffset`, both zoom-aware now) and locked in
 by `toolController.test.ts` at three different zoom levels. Full writeup in
 `progress.md`'s Priority 1 mission entry.
+
+**PNG export's "transparent" option never actually produced a transparent
+PNG.** `renderScene` always filled the export canvas with an opaque color
+first; a separate compositing step was supposed to add a background "unless
+transparent," but since the base was already opaque, that step could only
+ever paint *underneath* already-opaque pixels — doing nothing visible. Found
+while adding canvas background customization and testing export against it.
+Fixed by giving `renderScene` a real "paint nothing" mode
+(`canvasBackgroundColor: null` → `ctx.clearRect`) and removing the old
+two-canvas compositing entirely. Verified by decoding an actually-exported
+PNG in the browser (`createImageBitmap` → draw to a canvas → `getImageData`)
+and confirming a pixel's alpha channel reads back as `0` — the first time
+this project checked export correctness by decoding the output rather than
+only checking that the export call didn't throw. Full writeup:
+`technical-decisions.md` §13.
+
+**A stale-closure bug in the resize-triggered redraw.** The `ResizeObserver`
+callback in `CanvasStage.tsx` lived in a `useEffect` with an empty dependency
+array (so it would only attach the observer once), but its closure captured
+`elements`/`viewport`/etc. from *component mount time* — meaning resizing the
+browser window after drawing anything could briefly repaint stale (even
+empty) content, until the next unrelated state change corrected it. Found
+while touching this file for the canvas-background option, not by deliberately
+testing window resize — a reminder that `// eslint-disable-next-line
+react-hooks/exhaustive-deps` is worth re-reading whenever a file it's in gets
+touched again. Fixed by extracting a `draw()` (`useCallback`) that reads
+`sceneStore`/`uiStore` fresh via `.getState()` every time it's called, used by
+both the main draw effect and the resize observer, removing the need for the
+eslint-disable on either.
 
 ## 4. Responsive / viewport testing
 

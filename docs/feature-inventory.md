@@ -56,12 +56,20 @@ mission specifically, starting from Priority 1.
 
 | Item | Status | Note |
 |---|---|---|
-| Expanded shape toolkit (rounded rect, circle, triangle, polygon, star, double arrow, sticky note, frame) | Partial | Rectangle (incl. rounded), ellipse, diamond, line, arrow, freehand, text, image done; circle/triangle/polygon/star/double-arrow/sticky-note/frame not started |
-| Lock/unlock | Partial | Data model field (`locked`) exists and is honored by hit-testing; no UI control yet |
-| Cut | Not started | Copy/paste/duplicate exist; cut (copy + delete in one action) does not |
+| Rectangle (incl. rounded corners) | Done | `roundness` property; a sharp rectangle is just `roundness: 0` |
+| Circle | Done (via Ellipse) | Shift+Ellipse constrains to equal width/height — no separate tool, see `technical-decisions.md`-style reasoning in `progress.md` Priority 4 |
+| Triangle | Done | New element type; shares rendering/hit-test geometry with Diamond/Star |
+| Star | Done | Fixed classic 5-point star; point count/inner-radius ratio are constants, not configurable — see `technical-decisions.md` §12 |
+| Polygon (arbitrary N-sided) | Not started | Only the fixed shapes above exist |
+| Double arrow | Done (via general controls) | "Arrowhead start" + "Arrowhead end" controls, not a dedicated tool — see `technical-decisions.md` §11 (also fixed a dead-control bug in the process) |
+| Sticky note | Done | A preset-styled `RectangleElement`, not a new type — see `data-model.md` §2 |
+| Frame | Not started | |
+| Lock/unlock | Done | Properties panel + right-click menu; locked elements are skipped by click/marquee/select-all but still right-clickable (to unlock); Delete (button and keyboard) skips locked elements |
+| Cut | Done | Ctrl+X and right-click menu; copies then deletes (skipping locked elements) |
 | Alignment guides / snapping | Not started | Angle-snap (Shift, 15°) exists; snap-to-other-elements and snap-to-grid do not |
-| Rulers / coordinate readout | Not started | |
-| Canvas background customization | Not started | Canvas background currently follows the light/dark theme only |
+| Rulers | Not started | |
+| Coordinate readout | Done | Live cursor scene-position pill, bottom-right of the canvas |
+| Canvas background customization | Done | Preset swatches + custom color picker in the app menu; persisted/exported with the drawing; PNG/SVG export honor it (and a genuine pre-existing PNG-transparency bug was found and fixed in the process — see `technical-decisions.md` §13) |
 | Templates | Not started | |
 | Reusable element library | Not started | |
 | Command palette | Not started | |

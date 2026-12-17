@@ -11,9 +11,11 @@ import type {
   RectangleElement,
   Roughness,
   SketchElement,
+  StarElement,
   StrokeStyle,
   TextAlign,
   TextElement,
+  TriangleElement,
   VerticalAlign,
 } from '../../types/elements'
 
@@ -28,6 +30,10 @@ export interface StyleDefaults {
   fontSize: number
   fontFamily: string
   textAlign: TextAlign
+  /** Defaults for the *next* arrow drawn with the Arrow tool. The Line tool never uses these — a
+   * line is, by definition, arrowhead-free — so there is deliberately no "line defaults" equivalent. */
+  startArrowhead: ArrowheadType
+  endArrowhead: ArrowheadType
 }
 
 export const DEFAULT_STYLE: StyleDefaults = {
@@ -41,6 +47,8 @@ export const DEFAULT_STYLE: StyleDefaults = {
   fontSize: 20,
   fontFamily: 'Inter, system-ui, sans-serif',
   textAlign: 'left',
+  startArrowhead: 'none',
+  endArrowhead: 'arrow',
 }
 
 export const generateId = (): string =>
@@ -85,22 +93,40 @@ export const createDiamond = (x: number, y: number, style: StyleDefaults): Diamo
   type: 'diamond',
 })
 
-export const createLinear = (
-  type: 'line' | 'arrow',
-  x: number,
-  y: number,
-  style: StyleDefaults,
-  startArrowhead: ArrowheadType = 'none',
-  endArrowhead: ArrowheadType = type === 'arrow' ? 'arrow' : 'none',
-): LinearElement => ({
+export const createTriangle = (x: number, y: number, style: StyleDefaults): TriangleElement => ({
+  ...base('triangle', x, y, style),
+  type: 'triangle',
+})
+
+export const createStar = (x: number, y: number, style: StyleDefaults): StarElement => ({
+  ...base('star', x, y, style),
+  type: 'star',
+})
+
+/** A sticky note is an ordinary, fully-editable RectangleElement — it only differs from the
+ * Rectangle tool in the preset it's created with (a flat colored note look), not in data shape. The
+ * preset is deliberately fixed rather than derived from the current drawing style, so the tool always
+ * produces the same recognizable "note" regardless of what the user was last drawing with. */
+export const createStickyNote = (x: number, y: number): RectangleElement => ({
+  ...base('rectangle', x, y, { ...DEFAULT_STYLE, strokeColor: 'transparent' }),
+  type: 'rectangle',
+  roundness: 0.1,
+  backgroundColor: '#fff3bf',
+  fillStyle: 'solid',
+  roughness: 'clean',
+})
+
+export const createLinear = (type: 'line' | 'arrow', x: number, y: number, style: StyleDefaults): LinearElement => ({
   ...base(type, x, y, style),
   type,
   points: [
     { x: 0, y: 0 },
     { x: 0, y: 0 },
   ],
-  startArrowhead,
-  endArrowhead,
+  // A Line is arrowhead-free by definition; an Arrow picks up whatever the user last configured
+  // in the properties panel (persisted on uiStore.style, defaulting to an end-only arrowhead).
+  startArrowhead: type === 'arrow' ? style.startArrowhead : 'none',
+  endArrowhead: type === 'arrow' ? style.endArrowhead : 'none',
   startBinding: null,
   endBinding: null,
 })

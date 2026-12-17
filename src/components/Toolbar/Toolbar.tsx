@@ -12,7 +12,10 @@ import {
   LockIcon,
   PenIcon,
   RectangleIcon,
+  StarIcon,
+  StickyNoteIcon,
   TextIcon,
+  TriangleIcon,
   UnlockIcon,
 } from '../icons'
 import styles from './Toolbar.module.css'
@@ -28,7 +31,10 @@ const TOOLS: ToolDef[] = [
   { type: 'selection', label: 'Selection', shortcut: 'V', Icon: CursorIcon },
   { type: 'rectangle', label: 'Rectangle', shortcut: 'R', Icon: RectangleIcon },
   { type: 'diamond', label: 'Diamond', shortcut: 'D', Icon: DiamondIcon },
+  { type: 'triangle', label: 'Triangle', shortcut: 'G', Icon: TriangleIcon },
   { type: 'ellipse', label: 'Ellipse', shortcut: 'O', Icon: EllipseIcon },
+  { type: 'star', label: 'Star', shortcut: 'S', Icon: StarIcon },
+  { type: 'sticky-note', label: 'Sticky note', shortcut: 'N', Icon: StickyNoteIcon },
   { type: 'arrow', label: 'Arrow', shortcut: 'A', Icon: ArrowIcon },
   { type: 'line', label: 'Line', shortcut: 'L', Icon: LineIcon },
   { type: 'draw', label: 'Draw', shortcut: 'P', Icon: PenIcon },

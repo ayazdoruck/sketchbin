@@ -8,9 +8,12 @@ import type {
   Point,
   RectangleElement,
   SketchElement,
+  StarElement,
   TextElement,
+  TriangleElement,
 } from '../../types/elements'
 import { elementCenter } from '../geometry/bounds'
+import { starPoints, trianglePoints } from '../geometry/polygonShapes'
 import { buildCleanPath, fillHachure } from './sketchy'
 import { filledHeadRoughOptions, roundedRectPath, shapeRoughOptions, strokeRoughOptions } from './roughOptions'
 
@@ -81,16 +84,15 @@ export const drawRectangle = (ctx: CanvasRenderingContext2D, el: RectangleElemen
   })
 }
 
-export const drawDiamond = (ctx: CanvasRenderingContext2D, el: DiamondElement, rc: RoughCanvas) => {
+/** Shared by every fixed-vertex polygon shape (diamond, triangle, star): build the vertex list,
+ * then fill/stroke it cleanly or hand it to RoughJS for the sketchy pass. */
+const drawPolygonShape = (
+  ctx: CanvasRenderingContext2D,
+  el: SketchElement,
+  rc: RoughCanvas,
+  poly: Point[],
+) => {
   withElementTransform(ctx, el, () => {
-    const cx = el.x + el.width / 2
-    const cy = el.y + el.height / 2
-    const poly: Point[] = [
-      { x: cx, y: el.y },
-      { x: el.x + el.width, y: cy },
-      { x: cx, y: el.y + el.height },
-      { x: el.x, y: cy },
-    ]
     if (el.roughness === 'clean') {
       const bounds = { minX: el.x, minY: el.y, maxX: el.x + el.width, maxY: el.y + el.height }
       buildCleanPath(ctx, poly, true)
@@ -106,6 +108,25 @@ export const drawDiamond = (ctx: CanvasRenderingContext2D, el: DiamondElement, r
       shapeRoughOptions(el),
     )
   })
+}
+
+export const drawDiamond = (ctx: CanvasRenderingContext2D, el: DiamondElement, rc: RoughCanvas) => {
+  const cx = el.x + el.width / 2
+  const cy = el.y + el.height / 2
+  drawPolygonShape(ctx, el, rc, [
+    { x: cx, y: el.y },
+    { x: el.x + el.width, y: cy },
+    { x: cx, y: el.y + el.height },
+    { x: el.x, y: cy },
+  ])
+}
+
+export const drawTriangle = (ctx: CanvasRenderingContext2D, el: TriangleElement, rc: RoughCanvas) => {
+  drawPolygonShape(ctx, el, rc, trianglePoints(el))
+}
+
+export const drawStar = (ctx: CanvasRenderingContext2D, el: StarElement, rc: RoughCanvas) => {
+  drawPolygonShape(ctx, el, rc, starPoints(el))
 }
 
 export const drawEllipse = (ctx: CanvasRenderingContext2D, el: EllipseElement, rc: RoughCanvas) => {

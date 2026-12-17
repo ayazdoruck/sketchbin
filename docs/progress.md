@@ -405,3 +405,131 @@ mission's own rule) plus real Supabase project credentials before anything
 in it can be honestly claimed as working. In the meantime, further Priority 2
 polish or a start on Priority 4 items that don't depend on accounts (e.g.
 additional shape tools, cut, canvas background customization) can continue.
+
+## Priority 4 — Drawing Features (account-free subset)
+
+**Status**: Done for the items taken on this pass; see `feature-inventory.md`
+Priority 4 table for the full, item-by-item status including what's still
+Not started (polygon, frame, alignment guides, rulers, templates, library,
+command palette — intentionally deferred, not attempted shallowly).
+
+### 1. New shapes: Triangle, Star, Sticky Note
+
+Triangle and Star are new element types sharing geometry through
+`engine/geometry/polygonShapes.ts` (vertex lists consumed by both the
+renderer and hit-testing, so they can never disagree — important for the
+Star, which is concave). Sticky Note is a preset-styled `RectangleElement`,
+not a new type. Circle and rounded-rectangle were judged already covered
+(Shift+Ellipse; the existing `roundness` property) and were not given
+redundant dedicated tools. Full reasoning in `technical-decisions.md` §12.
+
+**Tested**: new unit tests (`polygonShapes.test.ts`, including a test that
+specifically asserts a point in the star's concave notch is correctly
+*outside* the shape — proving the hit-test isn't just a bounding-box check)
+plus live browser verification of drawing, selecting (including the
+notch-exclusion case), and styling all three.
+
+### 2. Lock / Unlock
+
+Properties panel + right-click menu, both ways. The real design question was
+hit-testing: a locked element must be unselectable by ordinary click/marquee
+(the whole point of locking) but still *must* be reachable by right-click, or
+there'd be no way to ever unlock it again. `hitTest.ts`'s functions gained an
+`includeLocked` parameter for exactly this; `elementsIntersectRect` (marquee)
+and the Delete key/button now also skip locked elements. New regression
+tests: `geometry/__tests__/hitTest.test.ts`. Verified live: locked an
+element, confirmed left-click could no longer select it, confirmed
+right-click still could and offered "Unlock", confirmed Delete (both the
+button and the keyboard shortcut) skip it while locked.
+
+### 3. Cut
+
+`Ctrl+X` and a right-click "Cut" entry — copies to clipboard, then deletes
+(skipping any locked elements in the selection, consistent with Delete).
+
+### 4. Double arrow, and a dead-control bug it surfaced
+
+Implemented as general "Arrowhead start"/"Arrowhead end" properties-panel
+controls rather than a dedicated toolbar tool (reasoning in
+`technical-decisions.md` §11) — setting both ends to "Arrow" gives a double
+arrow. Building this surfaced a real pre-existing bug: the "Arrowhead end"
+control was visible and clickable with the Arrow tool active and nothing
+selected, but silently did nothing in that state. Fixed by extending
+`uiStore.style` with `startArrowhead`/`endArrowhead` defaults and routing both
+controls through the same `applyStyle` path every other style control uses.
+Verified live: set both to "Arrow" with no selection, drew a new arrow,
+confirmed it had arrowheads on both ends.
+
+### 5. Canvas background customization — and a real PNG-export bug it surfaced
+
+Preset swatches + a custom color picker in the app menu
+(`sceneStore.canvasBackgroundColor`, 'transparent' = follow the theme),
+persisted with autosave and exported/imported with `.sketchbin.json` files
+(optional on read, for backward compatibility with files saved before this
+existed).
+
+Investigating how this should interact with PNG/SVG export surfaced a real,
+previously-unnoticed bug: `exportToPng`'s "transparent background" option had
+never actually worked — `renderScene` always filled the export canvas with an
+opaque color first, so the separate compositing step that was supposed to add
+a background "unless transparent" could only ever paint *under*
+already-opaque pixels, doing nothing visible. Every "transparent" PNG export
+had silently been an opaque, light-paper-colored image. Fixed by giving
+`renderScene` a real "paint nothing" mode (`canvasBackgroundColor: null` →
+`ctx.clearRect`) and having export use it directly instead of the old
+two-canvas compositing dance. Verified by decoding an actually-exported PNG
+in the browser and reading a pixel's alpha channel back as `0` — not just
+checking that export didn't throw. Full writeup: `technical-decisions.md` §13.
+
+### 6. Coordinate readout
+
+A live cursor-position pill (scene coordinates, rounded to whole units) above
+the zoom control, shown only while the pointer is over the canvas. Updated by
+writing directly to a DOM text node on pointer move rather than through React
+state/props, since re-rendering React on every mouse move for a single text
+value would be wasteful — `CanvasStage.tsx`.
+
+### 7. A real stale-closure bug fixed while touching `CanvasStage.tsx`
+
+While threading the new canvas-background option through the render path,
+noticed that the window-resize-triggered redraw (`ResizeObserver` callback)
+had an empty `useEffect` dependency array and therefore captured `elements`/
+`viewport`/etc. from *component mount time* — meaning resizing the browser
+window after editing a drawing could briefly repaint stale (even empty)
+content until the next unrelated state change corrected it. Refactored both
+the main draw effect and the resize observer to call a shared `draw()`
+(`useCallback`) that reads `sceneStore`/`uiStore` fresh via `.getState()`
+every time it runs, rather than from closed-over React props — correct
+regardless of which effect or when it fires, and removes two
+`eslint-disable-next-line react-hooks/exhaustive-deps` comments that had been
+masking the real issue.
+
+### 8. Tested
+
+`tsc -b` / `npm test` (53/53 — 5 new tests from `polygonShapes.test.ts`, 5
+from `hitTest.test.ts`) / `npm run build` clean. Extensive live-browser
+verification per section above, including two findings (PNG transparency,
+resize staleness) that would not have been caught by type-checking or the
+existing test suite alone.
+
+### 9. Files changed
+
+New: `engine/geometry/polygonShapes.ts` (+ test), `geometry/__tests__/
+hitTest.test.ts`. Modified: `types/elements.ts` (Triangle/Star types),
+`engine/elements/factory.ts` (createTriangle/createStar/createStickyNote,
+arrowhead defaults), `engine/geometry/{vector,hitTest}.ts` (pointInPolygon,
+includeLocked), `engine/render/{shapeRenderers,sceneRenderer}.ts`
+(drawTriangle/drawStar, canvasBackgroundColor, shared drawPolygonShape),
+`state/{sceneStore,uiStore}.ts`, `persistence/{db,autosave,exportImport}.ts`,
+`components/icons.tsx`, `components/Toolbar/Toolbar.tsx`,
+`components/PropertiesPanel/PropertiesPanel.tsx`,
+`components/ContextMenu/ContextMenu.tsx`,
+`components/StatusBar/StatusBar.{tsx,module.css}`,
+`components/Canvas/CanvasStage.{tsx,module.css}`,
+`components/Dialogs/DialogHost.tsx`, `hooks/useKeyboardShortcuts.ts`.
+
+### 10. Next action
+
+Remaining Priority 4 items (polygon tool, frame, alignment/snap guides,
+rulers, templates, reusable library, command palette) or proceed to Priority
+3 once backend credentials are available — whichever the user prefers next.

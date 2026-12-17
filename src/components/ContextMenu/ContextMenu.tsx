@@ -21,6 +21,7 @@ export const ContextMenu = () => {
   const addElements = useSceneStore((s) => s.addElements)
   const setSelectedIds = useSceneStore((s) => s.setSelectedIds)
   const removeElements = useSceneStore((s) => s.removeElements)
+  const updateElements = useSceneStore((s) => s.updateElements)
   const beginHistoryEntry = useSceneStore((s) => s.beginHistoryEntry)
   const bringForward = useSceneStore((s) => s.bringForward)
   const sendBackward = useSceneStore((s) => s.sendBackward)
@@ -40,6 +41,14 @@ export const ContextMenu = () => {
   }
 
   const handleCopy = () => void copyToClipboard(selectedElements as never[])
+  const handleCut = () => {
+    void copyToClipboard(selectedElements as never[])
+    const deletable = selectedIds.filter((id) => !elements[id]?.locked)
+    if (deletable.length > 0) {
+      beginHistoryEntry()
+      removeElements(deletable)
+    }
+  }
   const handlePaste = async () => {
     const scenePoint = screenToScene({ x: menuPos.x, y: menuPos.y }, viewport)
     const copies = await readClipboardElements()
@@ -62,6 +71,11 @@ export const ContextMenu = () => {
     removeElements(selectedIds)
   }
   const handleSelectAll = () => setSelectedIds(Object.keys(elements))
+  const allSelectedLocked = hasSelection && selectedElements.every((el) => el?.locked)
+  const handleToggleLock = () => {
+    beginHistoryEntry()
+    updateElements(selectedIds.map((id) => ({ id, patch: { locked: !allSelectedLocked } })))
+  }
 
   return (
     <>
@@ -71,6 +85,9 @@ export const ContextMenu = () => {
           <>
             <button type="button" className={styles.item} onClick={run(handleCopy)}>
               Copy <span className={styles.shortcut}>Ctrl+C</span>
+            </button>
+            <button type="button" className={styles.item} onClick={run(handleCut)}>
+              Cut <span className={styles.shortcut}>Ctrl+X</span>
             </button>
             <button type="button" className={styles.item} onClick={run(handleDuplicate)}>
               Duplicate <span className={styles.shortcut}>Ctrl+D</span>
@@ -100,9 +117,14 @@ export const ContextMenu = () => {
               </button>
             )}
             <div className={styles.divider} />
-            <button type="button" className={styles.item} onClick={run(handleDelete)}>
-              Delete <span className={styles.shortcut}>Del</span>
+            <button type="button" className={styles.item} onClick={run(handleToggleLock)}>
+              {allSelectedLocked ? 'Unlock' : 'Lock'}
             </button>
+            {!allSelectedLocked && (
+              <button type="button" className={styles.item} onClick={run(handleDelete)}>
+                Delete <span className={styles.shortcut}>Del</span>
+              </button>
+            )}
           </>
         ) : (
           <>

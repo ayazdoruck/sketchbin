@@ -61,15 +61,18 @@ rotated ones, is drawn in its own unrotated local coordinates and rotation is
 Each shape branches on `roughness` near the top of its draw function:
 
 - **`roughness: 'clean'`** — plain, precise Canvas 2D paths: the native
-  rounded-rect path for rectangles, `ctx.ellipse` for ellipses, a 4-point
-  polygon for diamonds, a direct `moveTo`/`lineTo` path for lines/arrows.
-  Fill for non-solid `fillStyle`s is a diagonal hachure (optionally
-  cross-hatched), drawn by clipping to the shape's path and stroking parallel
-  lines across its bounds (`sketchy.ts#fillHachure`).
+  rounded-rect path for rectangles, `ctx.ellipse` for ellipses, a fixed vertex
+  polygon for diamonds/triangles/stars (`geometry/polygonShapes.ts`), a direct
+  `moveTo`/`lineTo` path for lines/arrows. Fill for non-solid `fillStyle`s is a
+  diagonal hachure (optionally cross-hatched), drawn by clipping to the
+  shape's path and stroking parallel lines across its bounds
+  (`sketchy.ts#fillHachure`).
 - **`roughness: 'sketchy'`** — delegated to RoughJS (see §5 below): a
   rounded-rect SVG path string for rectangles (via `rc.path`, since RoughJS has
-  no built-in rounded-rectangle primitive), `rc.ellipse`, `rc.polygon` for
-  diamonds, and `rc.linearPath` for lines/arrows.
+  no built-in rounded-rectangle primitive), `rc.ellipse`, and `rc.polygon` for
+  diamonds/triangles/stars (all three share one `drawPolygonShape` helper,
+  differing only in which vertex list they pass in), and `rc.linearPath` for
+  lines/arrows.
 
 Arrowheads are drawn separately from the line/arrow body in either case — a
 small open or filled triangle/dot at the relevant end, roughened with RoughJS

@@ -37,6 +37,19 @@ export const distanceToSegment = (p: Point, a: Point, b: Point): number => {
   return distance(p, projection)
 }
 
+/** Ray-casting point-in-polygon test. Works for any simple polygon (convex or concave — needed for
+ * the star shape), given its vertices in order. */
+export const pointInPolygon = (point: Point, vertices: Point[]): boolean => {
+  let inside = false
+  for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
+    const vi = vertices[i]
+    const vj = vertices[j]
+    const intersects = vi.y > point.y !== vj.y > point.y && point.x < ((vj.x - vi.x) * (point.y - vi.y)) / (vj.y - vi.y) + vi.x
+    if (intersects) inside = !inside
+  }
+  return inside
+}
+
 /** Simple seeded PRNG (mulberry32) so sketchy rendering is deterministic per element seed. */
 export const createSeededRandom = (seed: number): (() => number) => {
   let a = seed

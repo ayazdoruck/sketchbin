@@ -10,7 +10,10 @@ const TOOL_KEYS: Record<string, ToolType> = {
   v: 'selection',
   r: 'rectangle',
   d: 'diamond',
+  g: 'triangle',
   o: 'ellipse',
+  s: 'star',
+  n: 'sticky-note',
   a: 'arrow',
   l: 'line',
   p: 'draw',
@@ -59,8 +62,13 @@ export const useKeyboardShortcuts = (): void => {
 
       if ((e.key === 'Delete' || e.key === 'Backspace') && scene.selectedIds.length > 0) {
         e.preventDefault()
-        scene.beginHistoryEntry()
-        scene.removeElements(scene.selectedIds)
+        // Locked elements can end up selected (via the context menu's "Unlock" path) without the
+        // user intending to delete them — skip them rather than deleting on a bare Delete keypress.
+        const deletable = scene.selectedIds.filter((id) => !scene.elements[id]?.locked)
+        if (deletable.length > 0) {
+          scene.beginHistoryEntry()
+          scene.removeElements(deletable)
+        }
         return
       }
 
@@ -91,6 +99,18 @@ export const useKeyboardShortcuts = (): void => {
       }
       if (mod && key === 'c') {
         if (scene.selectedIds.length > 0) void copyToClipboard(scene.getSelectedElements())
+        return
+      }
+      if (mod && key === 'x') {
+        e.preventDefault()
+        if (scene.selectedIds.length > 0) {
+          void copyToClipboard(scene.getSelectedElements())
+          const deletable = scene.selectedIds.filter((id) => !scene.elements[id]?.locked)
+          if (deletable.length > 0) {
+            scene.beginHistoryEntry()
+            scene.removeElements(deletable)
+          }
+        }
         return
       }
       if (mod && key === 'v') {

@@ -13,12 +13,12 @@ export const startAutosave = (): (() => void) => {
   const persist = () => {
     const ui = useUiStore.getState()
     ui.setSaveStatus('saving')
-    const { elements, elementOrder } = useSceneStore.getState()
+    const { elements, elementOrder, canvasBackgroundColor } = useSceneStore.getState()
     const { viewport } = useUiStore.getState()
 
     const run = async () => {
       if (saveInFlight) await saveInFlight.catch(() => undefined)
-      await saveSceneToDb({ elements, elementOrder, viewport })
+      await saveSceneToDb({ elements, elementOrder, viewport, canvasBackgroundColor })
     }
 
     saveInFlight = run()
@@ -44,7 +44,13 @@ export const startAutosave = (): (() => void) => {
   // text-editing-focus change (also sceneStore state) would otherwise debounce a write that
   // writes back identical drawing content, which is wasted IndexedDB I/O.
   const unsubScene = useSceneStore.subscribe((state, prev) => {
-    if (state.elements !== prev.elements || state.elementOrder !== prev.elementOrder) schedule()
+    if (
+      state.elements !== prev.elements ||
+      state.elementOrder !== prev.elementOrder ||
+      state.canvasBackgroundColor !== prev.canvasBackgroundColor
+    ) {
+      schedule()
+    }
   })
   const unsubUi = useUiStore.subscribe((state, prev) => {
     if (state.viewport !== prev.viewport) schedule()
@@ -60,7 +66,7 @@ export const startAutosave = (): (() => void) => {
 export const restoreSceneFromDb = async (): Promise<boolean> => {
   const persisted = await loadSceneFromDb()
   if (!persisted) return false
-  useSceneStore.getState().replaceScene(persisted.elements as ElementMap, persisted.elementOrder)
+  useSceneStore.getState().replaceScene(persisted.elements as ElementMap, persisted.elementOrder, persisted.canvasBackgroundColor)
   useUiStore.getState().setViewport(persisted.viewport)
   return true
 }

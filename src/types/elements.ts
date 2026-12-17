@@ -12,6 +12,8 @@ export type ElementType =
   | 'rectangle'
   | 'ellipse'
   | 'diamond'
+  | 'triangle'
+  | 'star'
   | 'line'
   | 'arrow'
   | 'draw'
@@ -68,6 +70,16 @@ export interface DiamondElement extends BaseElement {
   type: 'diamond'
 }
 
+export interface TriangleElement extends BaseElement {
+  type: 'triangle'
+}
+
+/** A classic 5-point star inscribed in the bounding box. The point count/inner-radius ratio are
+ * fixed (not user-adjustable) — a deliberate scope decision, see technical-decisions.md. */
+export interface StarElement extends BaseElement {
+  type: 'star'
+}
+
 export interface PointBinding {
   elementId: string
   /** Focus point on the bound element, normalized 0..1 in each axis of its bounding box. */
@@ -112,6 +124,8 @@ export type SketchElement =
   | RectangleElement
   | EllipseElement
   | DiamondElement
+  | TriangleElement
+  | StarElement
   | LinearElement
   | DrawElement
   | TextElement
@@ -124,8 +138,8 @@ export const isLinear = (el: SketchElement): el is LinearElement =>
 
 export const isShape = (
   el: SketchElement,
-): el is RectangleElement | EllipseElement | DiamondElement =>
-  el.type === 'rectangle' || el.type === 'ellipse' || el.type === 'diamond'
+): el is RectangleElement | EllipseElement | DiamondElement | TriangleElement | StarElement =>
+  el.type === 'rectangle' || el.type === 'ellipse' || el.type === 'diamond' || el.type === 'triangle' || el.type === 'star'
 
 export const canBindText = (el: SketchElement): boolean => isShape(el)
 

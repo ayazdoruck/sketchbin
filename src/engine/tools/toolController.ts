@@ -7,7 +7,10 @@ import {
   createEllipse,
   createLinear,
   createRectangle,
+  createStar,
+  createStickyNote,
   createText,
+  createTriangle,
 } from '../elements/factory'
 import { normalizeRelativePoints, rotatedElementBounds, mergeBounds } from '../geometry/bounds'
 import { findHandleAt, hitTestElement, hitTestElementFill, elementsIntersectRect, type ResizeHandle } from '../geometry/hitTest'
@@ -71,11 +74,11 @@ export class ToolController {
   private drag: DragState | null = null
   onMarqueeChange: ((m: Marquee | null) => void) | null = null
 
-  private topHitAt(point: Point): SketchElement | null {
+  private topHitAt(point: Point, includeLocked = false): SketchElement | null {
     const { elements, elementOrder } = useSceneStore.getState()
     for (let i = elementOrder.length - 1; i >= 0; i--) {
       const el = elements[elementOrder[i]]
-      if (el && hitTestElementFill(point, el)) return el
+      if (el && hitTestElementFill(point, el, includeLocked)) return el
     }
     return null
   }
@@ -126,6 +129,9 @@ export class ToolController {
     if (tool === 'rectangle') el = createRectangle(info.scenePoint.x, info.scenePoint.y, ui.style)
     else if (tool === 'diamond') el = createDiamond(info.scenePoint.x, info.scenePoint.y, ui.style)
     else if (tool === 'ellipse') el = createEllipse(info.scenePoint.x, info.scenePoint.y, ui.style)
+    else if (tool === 'triangle') el = createTriangle(info.scenePoint.x, info.scenePoint.y, ui.style)
+    else if (tool === 'star') el = createStar(info.scenePoint.x, info.scenePoint.y, ui.style)
+    else if (tool === 'sticky-note') el = createStickyNote(info.scenePoint.x, info.scenePoint.y)
     else if (tool === 'line') el = createLinear('line', info.scenePoint.x, info.scenePoint.y, ui.style)
     else if (tool === 'arrow') el = createLinear('arrow', info.scenePoint.x, info.scenePoint.y, ui.style)
     else if (tool === 'draw') el = createDraw(info.scenePoint.x, info.scenePoint.y, ui.style)
@@ -448,8 +454,10 @@ export class ToolController {
     }
   }
 
-  hitTestForCursor(point: Point): SketchElement | null {
-    return this.topHitAt(point)
+  /** `includeLocked` is for the right-click context menu: a locked element must still be
+   * right-clickable (to offer "Unlock") even though ordinary left-click selection skips it. */
+  hitTestForCursor(point: Point, includeLocked = false): SketchElement | null {
+    return this.topHitAt(point, includeLocked)
   }
 
   /** CSS cursor hint for the selection tool: resize/rotate handle under the pointer, grab for a movable

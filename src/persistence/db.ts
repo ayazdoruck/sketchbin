@@ -26,6 +26,9 @@ export interface PersistedScene {
   elements: Record<string, unknown>
   elementOrder: string[]
   viewport: { scrollX: number; scrollY: number; zoom: number }
+  /** Optional so older saved scenes (written before this field existed) still load correctly —
+   * callers should treat a missing value as `'transparent'` (the theme-default sentinel). */
+  canvasBackgroundColor?: string
   updatedAt: number
 }
 

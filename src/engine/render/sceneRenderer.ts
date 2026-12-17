@@ -11,7 +11,9 @@ import {
   drawImageElement,
   drawLinear,
   drawRectangle,
+  drawStar,
   drawTextElement,
+  drawTriangle,
 } from './shapeRenderers'
 
 export const ROTATION_HANDLE_OFFSET = 30
@@ -28,6 +30,15 @@ export interface RenderOptions {
   imageCache: Map<string, HTMLImageElement>
   /** In-progress rubber-band selection rectangle, in scene coordinates. */
   marquee: { x: number; y: number; width: number; height: number } | null
+  /**
+   * `'transparent'` = use the theme's default canvas color (the live editing canvas always wants an
+   * opaque, readable surface, so this is what `CanvasStage` passes). A literal CSS color paints
+   * exactly that. `null` means *genuinely* paint nothing — used only by PNG export when the user
+   * hasn't customized the canvas background, so the exported image stays transparent (see
+   * `persistence/exportImport.ts#exportToPng`); a customized background exports as that literal
+   * color instead, via the same 'transparent' | literal-color shape passed straight through.
+   */
+  canvasBackgroundColor: string | null
 }
 
 const COLORS = {
@@ -62,6 +73,10 @@ const drawOneElement = (ctx: CanvasRenderingContext2D, el: SketchElement, imageC
       return drawEllipse(ctx, el, rc)
     case 'diamond':
       return drawDiamond(ctx, el, rc)
+    case 'triangle':
+      return drawTriangle(ctx, el, rc)
+    case 'star':
+      return drawStar(ctx, el, rc)
     case 'line':
     case 'arrow':
       return drawLinear(ctx, el, rc)
@@ -155,8 +170,12 @@ export const renderScene = (canvas: HTMLCanvasElement, opts: RenderOptions) => {
 
   ctx.save()
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  ctx.fillStyle = palette.background
-  ctx.fillRect(0, 0, width, height)
+  if (opts.canvasBackgroundColor === null) {
+    ctx.clearRect(0, 0, width, height)
+  } else {
+    ctx.fillStyle = opts.canvasBackgroundColor === 'transparent' ? palette.background : opts.canvasBackgroundColor
+    ctx.fillRect(0, 0, width, height)
+  }
 
   if (opts.isGridVisible) drawGrid(ctx, width, height, opts.viewport, palette.grid)
 

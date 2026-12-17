@@ -9,8 +9,10 @@ import {
   BringForwardIcon,
   DuplicateIcon,
   GroupIcon,
+  LockIcon,
   SendBackwardIcon,
   TrashIcon,
+  UnlockIcon,
 } from '../icons'
 import styles from './PropertiesPanel.module.css'
 
@@ -54,7 +56,12 @@ const CREATION_TOOL_TYPE: Record<string, SketchElement['type'] | null> = {
   selection: null,
   rectangle: 'rectangle',
   diamond: 'diamond',
+  triangle: 'triangle',
   ellipse: 'ellipse',
+  star: 'star',
+  // A sticky note is created as a plain RectangleElement (see factory.ts#createStickyNote) —
+  // the properties panel should treat it exactly like the Rectangle tool.
+  'sticky-note': 'rectangle',
   line: 'line',
   arrow: 'arrow',
   draw: 'draw',
@@ -63,6 +70,8 @@ const CREATION_TOOL_TYPE: Record<string, SketchElement['type'] | null> = {
   pan: null,
   eraser: null,
 }
+
+const SHAPE_CREATION_TYPES: SketchElement['type'][] = ['rectangle', 'diamond', 'triangle', 'ellipse', 'star']
 
 export const PropertiesPanel = () => {
   const activeTool = useUiStore((s) => s.activeTool)
@@ -95,7 +104,7 @@ export const PropertiesPanel = () => {
 
   if (!shouldRender) return null
 
-  const supportsBackground = hasSelection ? selectedElements.some(isShape) : creationType ? ['rectangle', 'diamond', 'ellipse'].includes(creationType) : false
+  const supportsBackground = hasSelection ? selectedElements.some(isShape) : creationType ? SHAPE_CREATION_TYPES.includes(creationType) : false
   const supportsStrokeDetails = hasSelection
     ? selectedElements.some((e) => e.type !== 'text' && e.type !== 'image')
     : creationType !== 'text' && creationType !== 'image'
@@ -111,12 +120,6 @@ export const PropertiesPanel = () => {
     }
   }
 
-  const applyElementPatch = (patch: Partial<SketchElement>) => {
-    if (!hasSelection) return
-    beginHistoryEntry()
-    updateElements(selectedElements.map((el) => ({ id: el.id, patch })))
-  }
-
   const handleDuplicate = () => {
     beginHistoryEntry()
     const copies = selectedElements.map((el) => duplicateElement(el))
@@ -127,6 +130,14 @@ export const PropertiesPanel = () => {
   const handleDelete = () => {
     beginHistoryEntry()
     removeElements(selectedIds)
+  }
+
+  const allSelectedLocked = hasSelection && selectedElements.every((el) => el.locked)
+  const handleToggleLock = () => {
+    beginHistoryEntry()
+    updateElements(selectedElements.map((el) => ({ id: el.id, patch: { locked: !allSelectedLocked } })))
+    // A newly-locked element can no longer be hit-tested by a plain click (see hitTest.ts), so
+    // keep it selected here rather than leaving a selection the user can no longer click back onto.
   }
 
   return (
@@ -259,22 +270,44 @@ export const PropertiesPanel = () => {
       )}
 
       {supportsArrowhead && (
-        <section className={styles.section}>
-          <span className={styles.label}>Arrowhead end</span>
-          <div className={styles.segmented}>
-            {ARROWHEADS.map((a) => (
-              <button
-                key={a.value}
-                type="button"
-                className={styles.segmentButton}
-                data-active={hasSelection && selectedElements.some((el) => isLinear(el) && el.endArrowhead === a.value)}
-                onClick={() => applyElementPatch({ endArrowhead: a.value } as Partial<SketchElement>)}
-              >
-                {a.label}
-              </button>
-            ))}
-          </div>
-        </section>
+        <>
+          <section className={styles.section}>
+            <span className={styles.label}>Arrowhead start</span>
+            <div className={styles.segmented}>
+              {ARROWHEADS.map((a) => (
+                <button
+                  key={a.value}
+                  type="button"
+                  className={styles.segmentButton}
+                  data-active={
+                    hasSelection ? selectedElements.some((el) => isLinear(el) && el.startArrowhead === a.value) : style.startArrowhead === a.value
+                  }
+                  onClick={() => applyStyle({ startArrowhead: a.value })}
+                >
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className={styles.section}>
+            <span className={styles.label}>Arrowhead end</span>
+            <div className={styles.segmented}>
+              {ARROWHEADS.map((a) => (
+                <button
+                  key={a.value}
+                  type="button"
+                  className={styles.segmentButton}
+                  data-active={
+                    hasSelection ? selectedElements.some((el) => isLinear(el) && el.endArrowhead === a.value) : style.endArrowhead === a.value
+                  }
+                  onClick={() => applyStyle({ endArrowhead: a.value })}
+                >
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          </section>
+        </>
       )}
 
       {supportsText && (
@@ -372,9 +405,19 @@ export const PropertiesPanel = () => {
               <button type="button" className={styles.actionButton} title="Duplicate (Ctrl+D)" onClick={handleDuplicate}>
                 <DuplicateIcon />
               </button>
-              <button type="button" className={`${styles.actionButton} ${styles.danger}`} title="Delete" onClick={handleDelete}>
-                <TrashIcon />
+              <button
+                type="button"
+                className={styles.actionButton}
+                title={allSelectedLocked ? 'Unlock' : 'Lock'}
+                onClick={handleToggleLock}
+              >
+                {allSelectedLocked ? <UnlockIcon /> : <LockIcon />}
               </button>
+              {!allSelectedLocked && (
+                <button type="button" className={`${styles.actionButton} ${styles.danger}`} title="Delete" onClick={handleDelete}>
+                  <TrashIcon />
+                </button>
+              )}
             </div>
           </section>
         </>

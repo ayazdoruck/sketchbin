@@ -1,5 +1,6 @@
 import type { ElementMap, SketchElement } from '../types/elements'
 import { mergeBounds, rotatedElementBounds } from '../engine/geometry/bounds'
+import { starPoints, trianglePoints } from '../engine/geometry/polygonShapes'
 import { renderScene } from '../engine/render/sceneRenderer'
 import { loadFileBlob } from './db'
 
@@ -9,7 +10,15 @@ export interface SketchbinFile {
   sketchbin: true
   version: number
   elements: SketchElement[]
+  /** 'transparent' = theme default. Optional for backward compatibility with files exported before
+   * this field existed. */
+  canvasBackgroundColor?: string
   createdAt: number
+}
+
+export interface ParsedSketchbinFile {
+  elements: SketchElement[]
+  canvasBackgroundColor: string
 }
 
 export const downloadBlob = (blob: Blob, filename: string): void => {
@@ -29,22 +38,23 @@ export const sceneContentBounds = (elements: ElementMap, elementOrder: string[])
   return mergeBounds(list.map((el) => rotatedElementBounds(el)))
 }
 
-export const exportToJson = (elements: ElementMap, elementOrder: string[]): Blob => {
+export const exportToJson = (elements: ElementMap, elementOrder: string[], canvasBackgroundColor = 'transparent'): Blob => {
   const payload: SketchbinFile = {
     sketchbin: true,
     version: APP_FILE_VERSION,
     elements: elementOrder.map((id) => elements[id]).filter((e): e is SketchElement => Boolean(e)),
+    canvasBackgroundColor,
     createdAt: Date.now(),
   }
   return new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
 }
 
-export const parseSketchbinJson = (text: string): SketchElement[] => {
+export const parseSketchbinJson = (text: string): ParsedSketchbinFile => {
   const data = JSON.parse(text) as Partial<SketchbinFile>
   if (!data.sketchbin || !Array.isArray(data.elements)) {
     throw new Error('This file is not a recognized Sketchbin drawing.')
   }
-  return data.elements
+  return { elements: data.elements, canvasBackgroundColor: data.canvasBackgroundColor ?? 'transparent' }
 }
 
 const buildImageCache = async (elements: ElementMap): Promise<Map<string, HTMLImageElement>> => {
@@ -71,6 +81,13 @@ const buildImageCache = async (elements: ElementMap): Promise<Map<string, HTMLIm
 
 const PADDING = 24
 
+/**
+ * `backgroundColor`: a literal CSS color to paint behind the drawing, or the literal string
+ * `'transparent'` for a genuinely transparent PNG (alpha channel, no fill at all). This happens to
+ * be the exact same shape as the scene's own `canvasBackgroundColor` ('transparent' = the user
+ * hasn't customized it, otherwise a literal color), so callers can pass that straight through with
+ * no translation step — see `components/StatusBar/StatusBar.tsx#handleExportPng`.
+ */
 export const exportToPng = async (
   elements: ElementMap,
   elementOrder: string[],
@@ -104,6 +121,7 @@ export const exportToPng = async (
     isGridVisible: false,
     imageCache,
     marquee: null,
+    canvasBackgroundColor: backgroundColor === 'transparent' ? null : backgroundColor,
   })
 
   return new Promise<Blob>((resolve, reject) => {
@@ -111,19 +129,6 @@ export const exportToPng = async (
       if (blob) resolve(blob)
       else reject(new Error('PNG export failed.'))
     }, 'image/png')
-  }).then(async (blob) => {
-    if (backgroundColor === 'transparent') return blob
-    const composited = document.createElement('canvas')
-    composited.width = canvas.width
-    composited.height = canvas.height
-    const ctx = composited.getContext('2d')!
-    ctx.fillStyle = backgroundColor
-    ctx.fillRect(0, 0, composited.width, composited.height)
-    const bitmap = await createImageBitmap(blob)
-    ctx.drawImage(bitmap, 0, 0)
-    return new Promise<Blob>((resolve, reject) => {
-      composited.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed.'))), 'image/png')
-    })
   })
 }
 
@@ -144,6 +149,14 @@ const svgForElement = (el: SketchElement): string => {
       const cx = el.x + el.width / 2
       const cy = el.y + el.height / 2
       return `<polygon points="${cx},${el.y} ${el.x + el.width},${cy} ${cx},${el.y + el.height} ${el.x},${cy}" ${common}${transform} />`
+    }
+    case 'triangle': {
+      const points = trianglePoints(el).map((p) => `${p.x},${p.y}`).join(' ')
+      return `<polygon points="${points}" ${common}${transform} />`
+    }
+    case 'star': {
+      const points = starPoints(el).map((p) => `${p.x},${p.y}`).join(' ')
+      return `<polygon points="${points}" ${common}${transform} />`
     }
     case 'line':
     case 'arrow': {

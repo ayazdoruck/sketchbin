@@ -1,7 +1,8 @@
 import type { Point, SketchElement } from '../../types/elements'
 import { elementCenter, rotatedElementBounds } from './bounds'
 import { absolutePoints } from './bounds'
-import { distanceToSegment, rotatePoint } from './vector'
+import { distanceToSegment, pointInPolygon, rotatePoint } from './vector'
+import { starPoints, trianglePoints } from './polygonShapes'
 
 /** Transform a scene point into an element's local (unrotated) coordinate space. */
 const toLocal = (p: Point, el: SketchElement): Point => {
@@ -35,6 +36,19 @@ const hitDiamond = (local: Point, el: SketchElement, tolerance: number): boolean
   return Math.abs(local.x - cx) / hw + Math.abs(local.y - cy) / hh <= 1
 }
 
+/** Shared by triangle/star: inflate the bounding box by `tolerance` on each side (a reasonable
+ * approximation of a uniform click-tolerance margin for a concave/angular polygon) and ray-cast. */
+const hitPolygonShape = (
+  local: Point,
+  el: SketchElement,
+  tolerance: number,
+  pointsFn: (box: { x: number; y: number; width: number; height: number }) => Point[],
+): boolean => {
+  const box = { x: el.x - tolerance, y: el.y - tolerance, width: el.width + tolerance * 2, height: el.height + tolerance * 2 }
+  if (box.width <= 0 || box.height <= 0) return false
+  return pointInPolygon(local, pointsFn(box))
+}
+
 const hitLinear = (point: Point, el: SketchElement, tolerance: number): boolean => {
   const pts = absolutePoints(el)
   for (let i = 0; i < pts.length - 1; i++) {
@@ -45,10 +59,12 @@ const hitLinear = (point: Point, el: SketchElement, tolerance: number): boolean 
 
 /**
  * Does `point` (scene space) hit `el`? `tolerance` is in scene units (pre-divided by zoom by the caller)
- * so thin shapes and lines remain easy to click at any zoom level.
+ * so thin shapes and lines remain easy to click at any zoom level. `includeLocked` exists for the
+ * context-menu hit test, which must still be able to find a locked element (to offer "Unlock") even
+ * though ordinary click/marquee selection deliberately skips locked elements.
  */
-export const hitTestElement = (point: Point, el: SketchElement, tolerance = 4): boolean => {
-  if (el.locked) return false
+export const hitTestElement = (point: Point, el: SketchElement, tolerance = 4, includeLocked = false): boolean => {
+  if (el.locked && !includeLocked) return false
   const local = toLocal(point, el)
   switch (el.type) {
     case 'rectangle':
@@ -59,6 +75,10 @@ export const hitTestElement = (point: Point, el: SketchElement, tolerance = 4): 
       return hitEllipse(local, el, tolerance)
     case 'diamond':
       return hitDiamond(local, el, tolerance)
+    case 'triangle':
+      return hitPolygonShape(local, el, tolerance, trianglePoints)
+    case 'star':
+      return hitPolygonShape(local, el, tolerance, starPoints)
     case 'line':
     case 'arrow':
     case 'draw':
@@ -69,8 +89,9 @@ export const hitTestElement = (point: Point, el: SketchElement, tolerance = 4): 
 }
 
 /** Does `point` land inside the element's filled interior (used for background-fill click targets)? */
-export const hitTestElementFill = (point: Point, el: SketchElement): boolean => {
-  if (el.backgroundColor === 'transparent' && el.type !== 'text') return hitTestElement(point, el, 4)
+export const hitTestElementFill = (point: Point, el: SketchElement, includeLocked = false): boolean => {
+  if (el.locked && !includeLocked) return false
+  if (el.backgroundColor === 'transparent' && el.type !== 'text') return hitTestElement(point, el, 4, includeLocked)
   const local = toLocal(point, el)
   switch (el.type) {
     case 'rectangle':
@@ -81,8 +102,12 @@ export const hitTestElementFill = (point: Point, el: SketchElement): boolean => 
       return hitEllipse(local, el, 0)
     case 'diamond':
       return hitDiamond(local, el, 0)
+    case 'triangle':
+      return hitPolygonShape(local, el, 0, trianglePoints)
+    case 'star':
+      return hitPolygonShape(local, el, 0, starPoints)
     default:
-      return hitTestElement(point, el, 4)
+      return hitTestElement(point, el, 4, includeLocked)
   }
 }
 
@@ -144,6 +169,7 @@ export const elementsIntersectRect = (
   rect: { minX: number; minY: number; maxX: number; maxY: number },
 ): SketchElement[] =>
   elements.filter((el) => {
+    if (el.locked) return false
     const b = rotatedElementBounds(el)
     return !(b.maxX < rect.minX || b.minX > rect.maxX || b.maxY < rect.minY || b.minY > rect.maxY)
   })

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSceneStore } from '../../state/sceneStore'
 import { useUiStore } from '../../state/uiStore'
 import { ToolController, type Marquee } from '../../engine/tools/toolController'
@@ -24,11 +24,14 @@ export const CanvasStage = () => {
   const [imageTick, setImageTick] = useState(0)
   const [isSpacePanning, setIsSpacePanning] = useState(false)
   const [cursor, setCursor] = useState('default')
+  const [showCoords, setShowCoords] = useState(false)
+  const coordRef = useRef<HTMLSpanElement>(null)
 
   const elements = useSceneStore((s) => s.elements)
   const elementOrder = useSceneStore((s) => s.elementOrder)
   const selectedIds = useSceneStore((s) => s.selectedIds)
   const editingTextId = useSceneStore((s) => s.editingTextId)
+  const canvasBackgroundColor = useSceneStore((s) => s.canvasBackgroundColor)
   const version = useSceneStore((s) => s.version)
 
   const viewport = useUiStore((s) => s.viewport)
@@ -40,9 +43,39 @@ export const CanvasStage = () => {
   const setContextMenu = useUiStore((s) => s.setContextMenu)
   const style = useUiStore((s) => s.style)
 
+  const marqueeRef = useRef<Marquee | null>(null)
+  useEffect(() => {
+    marqueeRef.current = marquee
+  }, [marquee])
+
   useEffect(() => {
     controllerRef.current.onMarqueeChange = setMarquee
   }, [])
+
+  /**
+   * Reads scene/UI state fresh via `.getState()` rather than from React props, so it's always
+   * correct no matter which effect calls it — in particular, the resize-observer effect below only
+   * sets up its listener once (deps: `[]`); without this, its closure would freeze on whatever
+   * elements/viewport existed at mount and repaint *stale* content on every future window resize.
+   */
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const scene = useSceneStore.getState()
+    const ui = useUiStore.getState()
+    renderScene(canvas, {
+      elements: scene.elements,
+      elementOrder: scene.elementOrder,
+      selectedIds: scene.selectedIds,
+      viewport: ui.viewport,
+      theme: ui.theme,
+      editingTextId: scene.editingTextId,
+      isGridVisible: ui.isGridVisible,
+      imageCache,
+      marquee: marqueeRef.current,
+      canvasBackgroundColor: scene.canvasBackgroundColor,
+    })
+  }, [imageCache])
 
   // Load bitmap data for any image elements that are not yet cached.
   useEffect(() => {
@@ -69,21 +102,8 @@ export const CanvasStage = () => {
 
   // Main draw effect — re-render the canvas whenever anything visually relevant changes.
   useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    renderScene(canvas, {
-      elements,
-      elementOrder,
-      selectedIds,
-      viewport,
-      theme,
-      editingTextId,
-      isGridVisible,
-      imageCache,
-      marquee,
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [elements, elementOrder, selectedIds, viewport, theme, editingTextId, isGridVisible, marquee, imageTick, version])
+    draw()
+  }, [elements, elementOrder, selectedIds, viewport, theme, editingTextId, isGridVisible, marquee, imageTick, version, canvasBackgroundColor, draw])
 
   // Redraw on container resize.
   useEffect(() => {
@@ -93,13 +113,12 @@ export const CanvasStage = () => {
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0]
       if (entry) setCanvasSize(entry.contentRect.width, entry.contentRect.height)
-      renderScene(canvas, { elements, elementOrder, selectedIds, viewport, theme, editingTextId, isGridVisible, imageCache, marquee })
+      draw()
     })
     observer.observe(container)
     setCanvasSize(container.clientWidth, container.clientHeight)
     return () => observer.disconnect()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [draw])
 
   // Spacebar-held temporary pan.
   useEffect(() => {
@@ -161,6 +180,10 @@ export const CanvasStage = () => {
     const scenePoint = toScenePoint(e)
     controllerRef.current.pointerMove({ scenePoint, shiftKey: e.shiftKey, altKey: e.altKey })
 
+    // Written directly to the DOM (not React state) — this fires on every pointer move, and a
+    // small text node is far cheaper to update imperatively than to re-render React for.
+    if (coordRef.current) coordRef.current.textContent = `${Math.round(scenePoint.x)}, ${Math.round(scenePoint.y)}`
+
     if (isSpacePanning) {
       setCursor('grabbing')
       return
@@ -195,7 +218,7 @@ export const CanvasStage = () => {
     if (activeTool !== 'selection') return
     const scenePoint = toScenePoint(e)
     const scene = useSceneStore.getState()
-    const hit = controllerRef.current.hitTestForCursor(scenePoint)
+    const hit = controllerRef.current.hitTestForCursor(scenePoint, true)
     if (hit && !scene.selectedIds.includes(hit.id)) scene.setSelectedIds([hit.id])
     else if (!hit) scene.clearSelection()
     setContextMenu({ x: e.clientX, y: e.clientY })
@@ -234,12 +257,19 @@ export const CanvasStage = () => {
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerEnter={() => setShowCoords(true)}
+        onPointerLeave={() => setShowCoords(false)}
         onDoubleClick={handleDoubleClick}
         onContextMenu={handleContextMenu}
         role="img"
         aria-label="Drawing canvas"
       />
       <TextEditorOverlay />
+      {showCoords && (
+        <div className={styles.coordReadout} aria-hidden="true">
+          <span ref={coordRef}>0, 0</span>
+        </div>
+      )}
     </div>
   )
 }
