@@ -7,6 +7,7 @@ import { CloseIcon } from '../icons'
 import styles from './Dialog.module.css'
 
 const SHORTCUTS: Array<{ label: string; keys: string }> = [
+  { label: 'Command palette', keys: 'Ctrl+K' },
   { label: 'Selection tool', keys: 'V' },
   { label: 'Rectangle', keys: 'R' },
   { label: 'Diamond', keys: 'D' },

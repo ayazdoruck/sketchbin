@@ -6,6 +6,7 @@ import { StatusBar } from '../StatusBar/StatusBar'
 import { ZoomControl } from '../StatusBar/ZoomControl'
 import { ContextMenu } from '../ContextMenu/ContextMenu'
 import { DialogHost } from '../Dialogs/DialogHost'
+import { CommandPalette } from '../CommandPalette/CommandPalette'
 import { SaveStatusIndicator } from '../SaveStatus/SaveStatusIndicator'
 import { useUiStore } from '../../state/uiStore'
 import { usePresence } from '../../hooks/usePresence'
@@ -41,6 +42,7 @@ export const AppShell = () => {
       <ZoomControl />
       <ContextMenu />
       <DialogHost />
+      <CommandPalette />
       {toastShouldRender && (
         <div className={styles.toast} data-visible={toastVisible} role="status">
           {lastMessageRef.current}

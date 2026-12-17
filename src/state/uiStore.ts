@@ -45,6 +45,7 @@ interface UiState {
   isGridVisible: boolean
   contextMenu: { x: number; y: number } | null
   dialog: 'shortcuts' | 'clear-confirm' | null
+  commandPaletteOpen: boolean
   statusMessage: string | null
   saveStatus: SaveStatus
   lastSavedAt: number | null
@@ -62,6 +63,7 @@ interface UiState {
   toggleGrid: () => void
   setContextMenu: (menu: { x: number; y: number } | null) => void
   setDialog: (dialog: UiState['dialog']) => void
+  setCommandPaletteOpen: (open: boolean) => void
   setStatusMessage: (message: string | null) => void
   setSaveStatus: (status: SaveStatus) => void
 }
@@ -98,6 +100,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   isGridVisible: false,
   contextMenu: null,
   dialog: null,
+  commandPaletteOpen: false,
   statusMessage: null,
   saveStatus: 'idle',
   lastSavedAt: null,
@@ -130,6 +133,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   toggleGrid: () => set((s) => ({ isGridVisible: !s.isGridVisible })),
   setContextMenu: (menu) => set({ contextMenu: menu }),
   setDialog: (dialog) => set({ dialog }),
+  setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
   setStatusMessage: (message) => set({ statusMessage: message }),
   setSaveStatus: (status) => set({ saveStatus: status, lastSavedAt: status === 'saved' ? Date.now() : get().lastSavedAt }),
 }))

@@ -72,7 +72,7 @@ mission specifically, starting from Priority 1.
 | Canvas background customization | Done | Preset swatches + custom color picker in the app menu; persisted/exported with the drawing; PNG/SVG export honor it (and a genuine pre-existing PNG-transparency bug was found and fixed in the process — see `technical-decisions.md` §13) |
 | Templates | Not started | |
 | Reusable element library | Not started | |
-| Command palette | Not started | |
+| Command palette | Done | `Ctrl+K`, fuzzy-filtered across Tool/Edit/View/File/Help categories, selection-aware (Copy/Cut/Duplicate/Delete/Lock/Group/layering only appear when applicable, mirroring the right-click menu), local keyboard navigation — see `progress.md` Priority 4 entry |
 
 ## Priority 5 — Collaboration
 

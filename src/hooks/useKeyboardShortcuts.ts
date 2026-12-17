@@ -54,9 +54,16 @@ export const useKeyboardShortcuts = (): void => {
       }
 
       if (e.key === 'Escape') {
-        if (ui.contextMenu) ui.setContextMenu(null)
+        if (ui.commandPaletteOpen) ui.setCommandPaletteOpen(false)
+        else if (ui.contextMenu) ui.setContextMenu(null)
         else if (ui.dialog) ui.setDialog(null)
         else scene.clearSelection()
+        return
+      }
+
+      if (mod && key === 'k') {
+        e.preventDefault()
+        ui.setCommandPaletteOpen(!ui.commandPaletteOpen)
         return
       }
 

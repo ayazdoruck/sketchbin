@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useSceneStore } from '../../state/sceneStore'
 import { useUiStore } from '../../state/uiStore'
-import { exportToJson, exportToPng, exportToSvg, downloadBlob, parseSketchbinJson } from '../../persistence/exportImport'
-import { generateId } from '../../engine/elements/factory'
+import { exportToJson, exportToPng, exportToSvg, downloadBlob } from '../../persistence/exportImport'
+import { openSketchbinFilePicker } from '../../persistence/importFlow'
 import { usePresence } from '../../hooks/usePresence'
-import { CheckIcon, DownloadIcon, MenuIcon, MoonIcon, RedoIcon, SunIcon, TrashIcon, UndoIcon, UploadIcon } from '../icons'
+import { CheckIcon, DownloadIcon, MenuIcon, MoonIcon, RedoIcon, SearchIcon, SunIcon, TrashIcon, UndoIcon, UploadIcon } from '../icons'
 import styles from './StatusBar.module.css'
 
 const CANVAS_BACKGROUNDS = ['transparent', '#ffffff', '#f5f5f4', '#fef3c7', '#e0f2fe', '#1e1e2e']
@@ -30,6 +30,7 @@ export const StatusBar = () => {
   const isReducedMotionActive = useUiStore((s) => s.isReducedMotionActive())
   const setDialog = useUiStore((s) => s.setDialog)
   const setStatusMessage = useUiStore((s) => s.setStatusMessage)
+  const setCommandPaletteOpen = useUiStore((s) => s.setCommandPaletteOpen)
 
   const closeMenu = () => setMenuOpen(false)
 
@@ -57,30 +58,16 @@ export const StatusBar = () => {
     closeMenu()
   }
 
-  const handleImport = () => {
+  const handleImport = async () => {
     closeMenu()
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = 'application/json,.json'
-    input.onchange = async () => {
-      const file = input.files?.[0]
-      if (!file) return
-      try {
-        const text = await file.text()
-        const parsed = parseSketchbinJson(text)
-        const idMap = new Map(parsed.elements.map((el) => [el.id, generateId()]))
-        const remapped = parsed.elements.map((el) => ({ ...el, id: idMap.get(el.id)! }))
-        replaceScene(
-          Object.fromEntries(remapped.map((el) => [el.id, el])),
-          remapped.map((el) => el.id),
-          parsed.canvasBackgroundColor,
-        )
-        setStatusMessage(`Imported ${remapped.length} element${remapped.length === 1 ? '' : 's'}.`)
-      } catch (err) {
-        setStatusMessage(err instanceof Error ? err.message : 'Could not import this file.')
-      }
+    try {
+      const imported = await openSketchbinFilePicker()
+      if (!imported) return
+      replaceScene(imported.elements, imported.elementOrder, imported.canvasBackgroundColor)
+      setStatusMessage(`Imported ${imported.elementCount} element${imported.elementCount === 1 ? '' : 's'}.`)
+    } catch (err) {
+      setStatusMessage(err instanceof Error ? err.message : 'Could not import this file.')
     }
-    input.click()
   }
 
   return (
@@ -100,6 +87,18 @@ export const StatusBar = () => {
           </button>
           {menuShouldRender && (
             <div className={styles.menuPanel} data-visible={menuVisible}>
+              <button
+                type="button"
+                className={styles.menuItem}
+                onClick={() => {
+                  closeMenu()
+                  setCommandPaletteOpen(true)
+                }}
+              >
+                <SearchIcon /> Command palette
+                <span className={styles.menuShortcut}>Ctrl+K</span>
+              </button>
+              <div className={styles.menuDivider} />
               <button type="button" className={styles.menuItem} onClick={handleExportPng}>
                 <DownloadIcon /> Export as PNG
               </button>

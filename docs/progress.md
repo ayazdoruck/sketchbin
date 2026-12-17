@@ -528,8 +528,79 @@ includeLocked), `engine/render/{shapeRenderers,sceneRenderer}.ts`
 `components/Canvas/CanvasStage.{tsx,module.css}`,
 `components/Dialogs/DialogHost.tsx`, `hooks/useKeyboardShortcuts.ts`.
 
-### 10. Next action
+### 10. Next action (superseded — see below)
 
 Remaining Priority 4 items (polygon tool, frame, alignment/snap guides,
 rulers, templates, reusable library, command palette) or proceed to Priority
 3 once backend credentials are available — whichever the user prefers next.
+
+## Priority 4 (continued) — Command Palette
+
+**Status**: Done. First of the remaining deferred Priority 4 items.
+
+### 1. What was built
+
+`Ctrl+K` opens a command palette (`components/CommandPalette/`) listing
+every tool switch, edit action, view action, file action, and help action
+the app exposes, grouped under Tool/Edit/View/File/Help headers with a
+fuzzy (substring, whitespace-split, all-terms-must-match) search box on top.
+`commands.ts` exports `buildCommands()`, which takes a fresh snapshot of
+`sceneStore`/`uiStore` each time the palette opens and conditionally
+includes selection-dependent commands (Copy/Cut/Duplicate/Delete/Lock-
+Unlock/Group/Ungroup/layer-ordering) only when they'd apply — the same
+pattern `ContextMenu` already used, now shared in spirit though not in code
+(the two components' conditions are small enough that extracting a shared
+helper would be more indirection than the duplication it removes).
+
+The import-file-picker logic that used to live only inside `StatusBar`'s
+app menu was pulled out into `persistence/importFlow.ts`
+(`openSketchbinFilePicker()`) so the palette's "Open Sketchbin file" command
+and the app menu's identical entry share one implementation instead of two
+copies of the same file-picker/parse/remap logic.
+
+### 2. A deliberate keyboard-handling split
+
+The app's global shortcut hook (`useKeyboardShortcuts`) skips every keydown
+event whose target is an editable element (`isEditableTarget`), by design —
+so that typing in a text field never accidentally triggers a tool-switch
+shortcut. That same guard means it cannot handle Escape/ArrowUp/ArrowDown/
+Enter while focus is inside the palette's own search input. The palette
+therefore owns its own local `onKeyDown` for those four keys; the global
+hook still owns `Ctrl+K` itself (open/toggle) and the Escape *priority
+chain* when focus is elsewhere (checked first against
+`ui.commandPaletteOpen`, ahead of the context-menu/dialog/clear-selection
+checks it already had).
+
+### 3. Tested
+
+`tsc -b` clean, `vitest run` 53/53 (unchanged — no new unit tests were
+written for this component; its logic is thin glue over already-tested
+store actions, verified instead through live interaction below). `npm run
+build` clean.
+
+Live browser verification: opened via `Ctrl+K`; typed "zoom" and confirmed
+only the three zoom commands matched; `ArrowDown` moved the highlight from
+"Zoom in" to "Zoom out"; `Enter` executed "Zoom out" and closed the palette
+(zoom indicator went 100% → 80%, confirming the actual action ran, not just
+the UI closing); reopened and clicked "Rectangle" by mouse — tool switched
+and palette closed; drew a rectangle, reopened the palette, and confirmed
+Copy/Cut/Duplicate/Delete/Lock selection/layer-ordering commands appeared
+(and "Paste" did not, correctly, since something was selected); confirmed
+Escape closes without running anything. No console errors at any point.
+
+### 4. Files changed
+
+New: `components/CommandPalette/{CommandPalette.tsx,commands.ts,
+CommandPalette.module.css}`, `persistence/importFlow.ts`. Modified:
+`state/uiStore.ts` (`commandPaletteOpen` state), `hooks/
+useKeyboardShortcuts.ts` (`Ctrl+K` toggle, Escape priority), `components/
+StatusBar/StatusBar.tsx` (shared import helper, menu entry), `components/
+Layout/AppShell.tsx` (mounted), `components/Dialogs/DialogHost.tsx`
+(shortcut-list entry), `components/icons.tsx` (`SearchIcon`).
+
+### 5. Next action
+
+Continue with the remaining deferred Priority 4 items: polygon tool next,
+then rulers and alignment/snap guides, then templates; frame and a reusable
+element library remain the most likely to stay deferred again if time runs
+short, communicated honestly rather than shipped shallow.

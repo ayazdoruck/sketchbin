@@ -1,0 +1,111 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 18, 14, 0.4);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 14vh;
+  z-index: 50;
+  opacity: 0;
+  transition: opacity var(--sb-duration-base) var(--sb-ease-standard);
+}
+
+.backdrop[data-visible='true'] {
+  opacity: 1;
+}
+
+.palette {
+  width: min(560px, calc(100vw - 48px));
+  max-height: min(60vh, 480px);
+  display: flex;
+  flex-direction: column;
+  background: var(--sb-bg-surface);
+  border: 1px solid var(--sb-border);
+  border-radius: var(--sb-radius-lg);
+  box-shadow: var(--sb-shadow-lg);
+  overflow: hidden;
+  opacity: 0;
+  transform: scale(0.96) translateY(-8px);
+  transition: opacity var(--sb-duration-base) var(--sb-ease-decelerate), transform var(--sb-duration-base) var(--sb-ease-decelerate);
+}
+
+.palette[data-visible='true'] {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sb-space-2);
+  padding: var(--sb-space-4);
+  border-bottom: 1px solid var(--sb-border);
+  color: var(--sb-text-secondary);
+  flex-shrink: 0;
+}
+
+.input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: none;
+  font-size: 15px;
+  color: var(--sb-text-primary);
+  font-family: var(--sb-font-sans);
+}
+
+.input::placeholder {
+  color: var(--sb-text-secondary);
+}
+
+.list {
+  overflow-y: auto;
+  padding: var(--sb-space-2);
+}
+
+.empty {
+  padding: var(--sb-space-5);
+  text-align: center;
+  font-size: 13px;
+  color: var(--sb-text-secondary);
+}
+
+.categoryLabel {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sb-text-secondary);
+  padding: var(--sb-space-2) 10px 4px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: var(--sb-space-2);
+  padding: 9px 10px;
+  border-radius: var(--sb-radius-sm);
+  border: none;
+  background: none;
+  text-align: left;
+  color: var(--sb-text-primary);
+  font-size: 13.5px;
+}
+
+.item[data-active='true'] {
+  background: var(--sb-bg-hover);
+}
+
+.label {
+  flex: 1;
+}
+
+.shortcut {
+  margin-left: auto;
+  font-family: var(--sb-font-mono);
+  font-size: 11px;
+  color: var(--sb-text-secondary);
+  white-space: nowrap;
+}
