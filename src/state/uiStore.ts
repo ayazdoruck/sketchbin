@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { DEFAULT_STYLE, type StyleDefaults } from '../engine/elements/factory'
+import { DEFAULT_POLYGON_SIDES, DEFAULT_STYLE, MAX_POLYGON_SIDES, MIN_POLYGON_SIDES, type StyleDefaults } from '../engine/elements/factory'
 import { readLocalPrefs, writeLocalPref } from './localPrefs'
 
 export type ToolType =
@@ -9,6 +9,7 @@ export type ToolType =
   | 'ellipse'
   | 'triangle'
   | 'star'
+  | 'polygon'
   | 'sticky-note'
   | 'line'
   | 'arrow'
@@ -39,6 +40,10 @@ interface UiState {
   activeTool: ToolType
   toolLocked: boolean
   style: StyleDefaults
+  /** Side count for the *next* polygon drawn with the Polygon tool (3-12). Lives outside
+   * `StyleDefaults` since it's geometry, not a visual style — same reasoning as why `roundness`
+   * isn't in there either. Carries forward across tool switches, same as every other style default. */
+  polygonSides: number
   viewport: Viewport
   theme: ThemeMode
   motionPreference: MotionPreference
@@ -53,6 +58,7 @@ interface UiState {
   setActiveTool: (tool: ToolType) => void
   setToolLocked: (locked: boolean) => void
   updateStyle: (patch: Partial<StyleDefaults>) => void
+  setPolygonSides: (sides: number) => void
   setViewport: (patch: Partial<Viewport>) => void
   toggleTheme: () => void
   setTheme: (theme: ThemeMode) => void
@@ -94,6 +100,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   activeTool: 'selection',
   toolLocked: false,
   style: { ...DEFAULT_STYLE, strokeColor: INK_FOR_THEME[initialTheme] },
+  polygonSides: DEFAULT_POLYGON_SIDES,
   viewport: { scrollX: 0, scrollY: 0, zoom: 1 },
   theme: initialTheme,
   motionPreference: savedPrefs.motionPreference ?? 'system',
@@ -108,6 +115,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   setActiveTool: (tool) => set({ activeTool: tool, contextMenu: null }),
   setToolLocked: (locked) => set({ toolLocked: locked }),
   updateStyle: (patch) => set((s) => ({ style: { ...s.style, ...patch } })),
+  setPolygonSides: (sides) => set({ polygonSides: Math.min(MAX_POLYGON_SIDES, Math.max(MIN_POLYGON_SIDES, Math.round(sides))) }),
   setViewport: (patch) => set((s) => ({ viewport: { ...s.viewport, ...patch } })),
   toggleTheme: () =>
     set((s) => {

@@ -14,6 +14,7 @@ export type ElementType =
   | 'diamond'
   | 'triangle'
   | 'star'
+  | 'polygon'
   | 'line'
   | 'arrow'
   | 'draw'
@@ -80,6 +81,14 @@ export interface StarElement extends BaseElement {
   type: 'star'
 }
 
+/** A regular N-sided polygon inscribed in the bounding box, first vertex at the top (same
+ * convention as Triangle/Star). `sides` is user-adjustable (3-12) via the properties panel, unlike
+ * Star's fixed point count — see technical-decisions.md. */
+export interface PolygonElement extends BaseElement {
+  type: 'polygon'
+  sides: number
+}
+
 export interface PointBinding {
   elementId: string
   /** Focus point on the bound element, normalized 0..1 in each axis of its bounding box. */
@@ -126,6 +135,7 @@ export type SketchElement =
   | DiamondElement
   | TriangleElement
   | StarElement
+  | PolygonElement
   | LinearElement
   | DrawElement
   | TextElement
@@ -138,8 +148,13 @@ export const isLinear = (el: SketchElement): el is LinearElement =>
 
 export const isShape = (
   el: SketchElement,
-): el is RectangleElement | EllipseElement | DiamondElement | TriangleElement | StarElement =>
-  el.type === 'rectangle' || el.type === 'ellipse' || el.type === 'diamond' || el.type === 'triangle' || el.type === 'star'
+): el is RectangleElement | EllipseElement | DiamondElement | TriangleElement | StarElement | PolygonElement =>
+  el.type === 'rectangle' ||
+  el.type === 'ellipse' ||
+  el.type === 'diamond' ||
+  el.type === 'triangle' ||
+  el.type === 'star' ||
+  el.type === 'polygon'
 
 export const canBindText = (el: SketchElement): boolean => isShape(el)
 

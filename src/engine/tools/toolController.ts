@@ -6,6 +6,7 @@ import {
   createDraw,
   createEllipse,
   createLinear,
+  createPolygon,
   createRectangle,
   createStar,
   createStickyNote,
@@ -131,6 +132,7 @@ export class ToolController {
     else if (tool === 'ellipse') el = createEllipse(info.scenePoint.x, info.scenePoint.y, ui.style)
     else if (tool === 'triangle') el = createTriangle(info.scenePoint.x, info.scenePoint.y, ui.style)
     else if (tool === 'star') el = createStar(info.scenePoint.x, info.scenePoint.y, ui.style)
+    else if (tool === 'polygon') el = createPolygon(info.scenePoint.x, info.scenePoint.y, ui.style, ui.polygonSides)
     else if (tool === 'sticky-note') el = createStickyNote(info.scenePoint.x, info.scenePoint.y)
     else if (tool === 'line') el = createLinear('line', info.scenePoint.x, info.scenePoint.y, ui.style)
     else if (tool === 'arrow') el = createLinear('arrow', info.scenePoint.x, info.scenePoint.y, ui.style)

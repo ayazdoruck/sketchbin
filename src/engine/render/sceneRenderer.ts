@@ -10,6 +10,7 @@ import {
   drawFreehand,
   drawImageElement,
   drawLinear,
+  drawPolygon,
   drawRectangle,
   drawStar,
   drawTextElement,
@@ -77,6 +78,8 @@ const drawOneElement = (ctx: CanvasRenderingContext2D, el: SketchElement, imageC
       return drawTriangle(ctx, el, rc)
     case 'star':
       return drawStar(ctx, el, rc)
+    case 'polygon':
+      return drawPolygon(ctx, el, rc)
     case 'line':
     case 'arrow':
       return drawLinear(ctx, el, rc)

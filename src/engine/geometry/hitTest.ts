@@ -2,7 +2,7 @@ import type { Point, SketchElement } from '../../types/elements'
 import { elementCenter, rotatedElementBounds } from './bounds'
 import { absolutePoints } from './bounds'
 import { distanceToSegment, pointInPolygon, rotatePoint } from './vector'
-import { starPoints, trianglePoints } from './polygonShapes'
+import { polygonPoints, starPoints, trianglePoints } from './polygonShapes'
 
 /** Transform a scene point into an element's local (unrotated) coordinate space. */
 const toLocal = (p: Point, el: SketchElement): Point => {
@@ -79,6 +79,8 @@ export const hitTestElement = (point: Point, el: SketchElement, tolerance = 4, i
       return hitPolygonShape(local, el, tolerance, trianglePoints)
     case 'star':
       return hitPolygonShape(local, el, tolerance, starPoints)
+    case 'polygon':
+      return hitPolygonShape(local, el, tolerance, (box) => polygonPoints(box, el.sides))
     case 'line':
     case 'arrow':
     case 'draw':
@@ -106,6 +108,8 @@ export const hitTestElementFill = (point: Point, el: SketchElement, includeLocke
       return hitPolygonShape(local, el, 0, trianglePoints)
     case 'star':
       return hitPolygonShape(local, el, 0, starPoints)
+    case 'polygon':
+      return hitPolygonShape(local, el, 0, (box) => polygonPoints(box, el.sides))
     default:
       return hitTestElement(point, el, 4, includeLocked)
   }

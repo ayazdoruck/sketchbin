@@ -60,7 +60,7 @@ mission specifically, starting from Priority 1.
 | Circle | Done (via Ellipse) | Shift+Ellipse constrains to equal width/height — no separate tool, see `technical-decisions.md`-style reasoning in `progress.md` Priority 4 |
 | Triangle | Done | New element type; shares rendering/hit-test geometry with Diamond/Star |
 | Star | Done | Fixed classic 5-point star; point count/inner-radius ratio are constants, not configurable — see `technical-decisions.md` §12 |
-| Polygon (arbitrary N-sided) | Not started | Only the fixed shapes above exist |
+| Polygon (arbitrary N-sided) | Done | New `polygon` element type, 3-12 sides (default 6, hexagon), adjustable per-selection via a "Sides" slider in the properties panel; shares the vertex-list render/hit-test pattern used by Triangle/Star — see `progress.md` Priority 4 entry |
 | Double arrow | Done (via general controls) | "Arrowhead start" + "Arrowhead end" controls, not a dedicated tool — see `technical-decisions.md` §11 (also fixed a dead-control bug in the process) |
 | Sticky note | Done | A preset-styled `RectangleElement`, not a new type — see `data-model.md` §2 |
 | Frame | Not started | |

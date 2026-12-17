@@ -6,6 +6,7 @@ import type {
   ImageElement,
   LinearElement,
   Point,
+  PolygonElement,
   RectangleElement,
   SketchElement,
   StarElement,
@@ -13,7 +14,7 @@ import type {
   TriangleElement,
 } from '../../types/elements'
 import { elementCenter } from '../geometry/bounds'
-import { starPoints, trianglePoints } from '../geometry/polygonShapes'
+import { polygonPoints, starPoints, trianglePoints } from '../geometry/polygonShapes'
 import { buildCleanPath, fillHachure } from './sketchy'
 import { filledHeadRoughOptions, roundedRectPath, shapeRoughOptions, strokeRoughOptions } from './roughOptions'
 
@@ -127,6 +128,10 @@ export const drawTriangle = (ctx: CanvasRenderingContext2D, el: TriangleElement,
 
 export const drawStar = (ctx: CanvasRenderingContext2D, el: StarElement, rc: RoughCanvas) => {
   drawPolygonShape(ctx, el, rc, starPoints(el))
+}
+
+export const drawPolygon = (ctx: CanvasRenderingContext2D, el: PolygonElement, rc: RoughCanvas) => {
+  drawPolygonShape(ctx, el, rc, polygonPoints(el, el.sides))
 }
 
 export const drawEllipse = (ctx: CanvasRenderingContext2D, el: EllipseElement, rc: RoughCanvas) => {

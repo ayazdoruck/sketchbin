@@ -598,9 +598,79 @@ StatusBar/StatusBar.tsx` (shared import helper, menu entry), `components/
 Layout/AppShell.tsx` (mounted), `components/Dialogs/DialogHost.tsx`
 (shortcut-list entry), `components/icons.tsx` (`SearchIcon`).
 
-### 5. Next action
+### 5. Next action (superseded — see below)
 
 Continue with the remaining deferred Priority 4 items: polygon tool next,
 then rulers and alignment/snap guides, then templates; frame and a reusable
 element library remain the most likely to stay deferred again if time runs
 short, communicated honestly rather than shipped shallow.
+
+## Priority 4 (continued) — Polygon tool
+
+**Status**: Done.
+
+### 1. What was built
+
+A new `polygon` element type (`types/elements.ts#PolygonElement`) — a
+regular N-sided shape, 3 to 12 sides, default 6 (hexagon), `sides` stored
+per-element and user-adjustable. Follows the exact pattern Triangle/Star/
+Diamond already established: `polygonShapes.ts#polygonPoints(box, sides)`
+computes the vertex list once, consumed identically by the renderer
+(`shapeRenderers.ts#drawPolygon`) and hit-testing (`hitTest.ts`), so render
+and click-target can never disagree. Wired through every place the other
+shape types touch: factory (`createPolygon`), tool controller dispatch, the
+toolbar (new hexagon icon, `Y` shortcut), the command palette, the keyboard-
+shortcuts dialog, and SVG export.
+
+Unlike Star (fixed 5-point count, a deliberate scope decision — see
+`technical-decisions.md` §12), Polygon's side count is exposed as a "Sides"
+slider in the properties panel, shown whenever a polygon is selected or the
+Polygon tool is active. Reasoning for the difference, and for why the side
+count lives in `uiStore.polygonSides` as a sibling of `style` rather than
+inside `StyleDefaults`, is in `technical-decisions.md` §14.
+
+### 2. Tested
+
+`tsc -b` clean. New unit tests added to the existing `polygonShapes.test.ts`
+(vertex count per side count, center containment, and the shared apex-on-top
+convention with `trianglePoints`) — 56/56 total, up from 53. `npm run build`
+clean.
+
+Live browser verification: pressed `Y`, confirmed the Polygon tool activated
+and the Sides slider appeared (default 6); drew a hexagon and confirmed it
+rendered with the correct hand-drawn styling and was selectable (Layer/
+Actions sections appeared). Dragged the Sides slider to 9 and watched the
+shape live-update to a nonagon. Verified undo/redo correctly treat a
+sides change as its own history step — changed sides 9→4 via a *realistic*
+pointerdown-then-input sequence (matching how the Opacity slider's existing
+`onPointerDown`-begins/`onChange`-updates pattern is meant to be driven),
+then confirmed `Ctrl+Z` reverted to `sides: 9` without deleting the element
+(element count unchanged) and `Ctrl+Shift+Z` reverted forward to `sides: 4`
+again — read directly from the live store via the dev hook
+(`window.__sketchbinDev`) rather than inferred from screenshots alone.
+(A first attempt at this check skipped the synthetic `pointerdown` entirely,
+which meant no history entry was ever opened for that change and `Ctrl+Z`
+instead undid the whole shape's creation — a test-harness mistake, not a
+product bug; noted here since it's exactly the kind of synthetic-event
+sequencing gotcha `testing-strategy.md` already warns about.) No console
+errors throughout.
+
+### 3. Files changed
+
+Modified: `types/elements.ts` (`PolygonElement`), `engine/geometry/
+polygonShapes.ts` (+ test) (`polygonPoints`), `engine/elements/factory.ts`
+(`createPolygon`, side-count constants), `engine/render/{shapeRenderers,
+sceneRenderer}.ts`, `engine/geometry/hitTest.ts`, `engine/tools/
+toolController.ts`, `persistence/exportImport.ts` (SVG export), `state/
+uiStore.ts` (`polygonSides`), `components/icons.tsx` (`PolygonIcon`),
+`components/Toolbar/Toolbar.tsx`, `components/PropertiesPanel/
+PropertiesPanel.tsx` (Sides slider), `components/CommandPalette/
+commands.ts`, `components/Dialogs/DialogHost.tsx`.
+
+### 4. Next action
+
+Continue with the remaining deferred Priority 4 items: rulers and
+alignment/snap guides next (the latter previously flagged as the
+highest-value remaining gap for canvas usability), then templates; frame and
+a reusable element library remain the most likely to stay deferred again if
+time runs short.

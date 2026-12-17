@@ -14,6 +14,22 @@ export const trianglePoints = (box: Box): Point[] => [
   { x: box.x, y: box.y + box.height },
 ]
 
+/** Vertices of a regular `sides`-gon inscribed in `box`, first vertex at the top — same angle
+ * convention as `trianglePoints`/`starPoints` so all fixed-vertex shapes read consistently. */
+export const polygonPoints = (box: Box, sides: number): Point[] => {
+  const cx = box.x + box.width / 2
+  const cy = box.y + box.height / 2
+  const rx = box.width / 2
+  const ry = box.height / 2
+  const step = (Math.PI * 2) / sides
+  const points: Point[] = []
+  for (let i = 0; i < sides; i++) {
+    const angle = i * step - Math.PI / 2
+    points.push({ x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry })
+  }
+  return points
+}
+
 const STAR_POINTS = 5
 const STAR_INNER_RADIUS_RATIO = 0.42
 

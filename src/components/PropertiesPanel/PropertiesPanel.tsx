@@ -3,7 +3,7 @@ import { useSceneStore } from '../../state/sceneStore'
 import { INK_FOR_THEME, useUiStore } from '../../state/uiStore'
 import { usePresence } from '../../hooks/usePresence'
 import type { StyleDefaults } from '../../engine/elements/factory'
-import { duplicateElement } from '../../engine/elements/factory'
+import { duplicateElement, MAX_POLYGON_SIDES, MIN_POLYGON_SIDES } from '../../engine/elements/factory'
 import { isShape, isLinear, type ArrowheadType, type FillStyle, type Roughness, type SketchElement, type StrokeStyle, type TextAlign } from '../../types/elements'
 import {
   BringForwardIcon,
@@ -59,6 +59,7 @@ const CREATION_TOOL_TYPE: Record<string, SketchElement['type'] | null> = {
   triangle: 'triangle',
   ellipse: 'ellipse',
   star: 'star',
+  polygon: 'polygon',
   // A sticky note is created as a plain RectangleElement (see factory.ts#createStickyNote) —
   // the properties panel should treat it exactly like the Rectangle tool.
   'sticky-note': 'rectangle',
@@ -71,12 +72,14 @@ const CREATION_TOOL_TYPE: Record<string, SketchElement['type'] | null> = {
   eraser: null,
 }
 
-const SHAPE_CREATION_TYPES: SketchElement['type'][] = ['rectangle', 'diamond', 'triangle', 'ellipse', 'star']
+const SHAPE_CREATION_TYPES: SketchElement['type'][] = ['rectangle', 'diamond', 'triangle', 'ellipse', 'star', 'polygon']
 
 export const PropertiesPanel = () => {
   const activeTool = useUiStore((s) => s.activeTool)
   const style = useUiStore((s) => s.style)
   const updateStyle = useUiStore((s) => s.updateStyle)
+  const polygonSides = useUiStore((s) => s.polygonSides)
+  const setPolygonSides = useUiStore((s) => s.setPolygonSides)
   const theme = useUiStore((s) => s.theme)
   const strokeColors = STROKE_COLORS_BY_THEME[theme]
 
@@ -111,12 +114,22 @@ export const PropertiesPanel = () => {
   const supportsArrowhead = hasSelection ? selectedElements.some(isLinear) : creationType === 'line' || creationType === 'arrow'
   const supportsText = hasSelection ? selectedElements.some((e) => e.type === 'text') : creationType === 'text'
   const hasStroke = hasSelection ? selectedElements.some((e) => e.type !== 'image') : creationType !== 'image'
+  const supportsPolygonSides = hasSelection ? selectedElements.some((e) => e.type === 'polygon') : creationType === 'polygon'
+  const selectedPolygonSides = selectedElements.find((e): e is Extract<SketchElement, { type: 'polygon' }> => e.type === 'polygon')?.sides
 
   const applyStyle = (patch: Partial<StyleDefaults>) => {
     updateStyle(patch)
     if (hasSelection) {
       beginHistoryEntry()
       updateElements(selectedElements.map((el) => ({ id: el.id, patch: patch as Partial<SketchElement> })))
+    }
+  }
+
+  const applySides = (sides: number) => {
+    setPolygonSides(sides)
+    const polygons = selectedElements.filter((e) => e.type === 'polygon')
+    if (polygons.length > 0) {
+      updateElements(polygons.map((el) => ({ id: el.id, patch: { sides } as Partial<SketchElement> })))
     }
   }
 
@@ -209,6 +222,25 @@ export const PropertiesPanel = () => {
                 {f.label}
               </button>
             ))}
+          </div>
+        </section>
+      )}
+
+      {supportsPolygonSides && (
+        <section className={styles.section}>
+          <span className={styles.label}>Sides</span>
+          <div className={styles.rangeRow}>
+            <input
+              type="range"
+              className={styles.range}
+              min={MIN_POLYGON_SIDES}
+              max={MAX_POLYGON_SIDES}
+              step={1}
+              value={selectedPolygonSides ?? polygonSides}
+              onPointerDown={() => hasSelection && beginHistoryEntry()}
+              onChange={(e) => applySides(Number(e.target.value))}
+            />
+            <span className={styles.rangeValue}>{selectedPolygonSides ?? polygonSides}</span>
           </div>
         </section>
       )}

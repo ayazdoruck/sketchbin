@@ -22,6 +22,7 @@ const TOOL_LABELS: Array<{ tool: ToolType; label: string; shortcut: string }> = 
   { tool: 'triangle', label: 'Triangle', shortcut: 'G' },
   { tool: 'ellipse', label: 'Ellipse', shortcut: 'O' },
   { tool: 'star', label: 'Star', shortcut: 'S' },
+  { tool: 'polygon', label: 'Polygon', shortcut: 'Y' },
   { tool: 'sticky-note', label: 'Sticky note', shortcut: 'N' },
   { tool: 'arrow', label: 'Arrow', shortcut: 'A' },
   { tool: 'line', label: 'Line', shortcut: 'L' },

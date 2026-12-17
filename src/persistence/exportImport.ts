@@ -1,6 +1,6 @@
 import type { ElementMap, SketchElement } from '../types/elements'
 import { mergeBounds, rotatedElementBounds } from '../engine/geometry/bounds'
-import { starPoints, trianglePoints } from '../engine/geometry/polygonShapes'
+import { polygonPoints, starPoints, trianglePoints } from '../engine/geometry/polygonShapes'
 import { renderScene } from '../engine/render/sceneRenderer'
 import { loadFileBlob } from './db'
 
@@ -156,6 +156,10 @@ const svgForElement = (el: SketchElement): string => {
     }
     case 'star': {
       const points = starPoints(el).map((p) => `${p.x},${p.y}`).join(' ')
+      return `<polygon points="${points}" ${common}${transform} />`
+    }
+    case 'polygon': {
+      const points = polygonPoints(el, el.sides).map((p) => `${p.x},${p.y}`).join(' ')
       return `<polygon points="${points}" ${common}${transform} />`
     }
     case 'line':

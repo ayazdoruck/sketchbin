@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { starPoints, trianglePoints } from '../polygonShapes'
+import { polygonPoints, starPoints, trianglePoints } from '../polygonShapes'
 import { pointInPolygon } from '../vector'
 
 describe('trianglePoints', () => {
@@ -51,5 +51,32 @@ describe('starPoints', () => {
     const outer = pts.filter((_, i) => i % 2 === 0)
     const midOfTwoTips = { x: (outer[0].x + outer[1].x) / 2, y: (outer[0].y + outer[1].y) / 2 }
     expect(pointInPolygon(midOfTwoTips, pts)).toBe(false)
+  })
+})
+
+describe('polygonPoints', () => {
+  it('produces exactly `sides` vertices, first one centered on top', () => {
+    const box = { x: 0, y: 0, width: 100, height: 100 }
+    for (const sides of [3, 5, 6, 12]) {
+      const pts = polygonPoints(box, sides)
+      expect(pts).toHaveLength(sides)
+      expect(pts[0].x).toBeCloseTo(50)
+      expect(pts[0].y).toBeCloseTo(0)
+    }
+  })
+
+  it('contains its own center and excludes a point far outside the box', () => {
+    const box = { x: 0, y: 0, width: 100, height: 100 }
+    const pts = polygonPoints(box, 6)
+    expect(pointInPolygon({ x: 50, y: 50 }, pts)).toBe(true)
+    expect(pointInPolygon({ x: -50, y: -50 }, pts)).toBe(false)
+  })
+
+  it('matches trianglePoints when sides is 3 (both share the apex-on-top convention)', () => {
+    const box = { x: 0, y: 0, width: 100, height: 60 }
+    const pts = polygonPoints(box, 3)
+    const tri = trianglePoints(box)
+    expect(pts[0].x).toBeCloseTo(tri[0].x)
+    expect(pts[0].y).toBeCloseTo(tri[0].y)
   })
 })

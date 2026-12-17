@@ -13,6 +13,7 @@ const TOOL_KEYS: Record<string, ToolType> = {
   g: 'triangle',
   o: 'ellipse',
   s: 'star',
+  y: 'polygon',
   n: 'sticky-note',
   a: 'arrow',
   l: 'line',

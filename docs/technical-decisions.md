@@ -286,3 +286,29 @@ happens to share the exact same shape ('transparent' | literal color) as
 straight through with no translation — a drawing with no customized
 background still exports transparent (useful for pasting elsewhere); one with
 a customized background exports with that literal color.
+
+## 14. Polygon: sides as a user-adjustable property, unlike Star's fixed count
+
+**Chosen**: the new `polygon` element type stores `sides: number` (3-12,
+default 6) directly on the element and exposes it as a "Sides" slider in the
+properties panel — unlike Star, whose point count is a fixed constant (§12).
+Geometry reuses the same shared pattern: `polygonShapes.ts#polygonPoints(box,
+sides)` is consumed identically by the renderer
+(`shapeRenderers.ts#drawPolygon`) and hit-testing (`hitTest.ts`), so they
+cannot disagree, same reasoning as Triangle/Star/Diamond.
+
+**Why different from Star here**: a star's silhouette *is* its 5-point
+identity — making the point count configurable would mostly produce shapes
+that no longer read as "a star." A regular polygon has no such fixed
+identity; "hexagon vs. octagon vs. decagon" are all equally valid, common
+requests (flowchart nodes, icons), so fixing the side count the way Star's
+point count is fixed would be an arbitrary, unhelpful restriction rather than
+a scope simplification.
+
+**Side count lives outside `StyleDefaults`**: `uiStore.polygonSides` is a
+sibling field next to `style`, not a member of it, because it's geometry
+(like `roundness`) rather than a visual style (color, fill, stroke). It still
+follows the same "carries forward across tool uses" behavior as every actual
+style default — the properties-panel slider updates it for whichever polygon
+is selected (if any) and also for the *next* polygon the tool creates,
+mirroring `applyStyle`'s dual effect exactly.

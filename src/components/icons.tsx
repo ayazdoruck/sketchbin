@@ -41,6 +41,12 @@ export const StarIcon = () => (
   </svg>
 )
 
+export const PolygonIcon = () => (
+  <svg {...base}>
+    <path d="M12 3L19.8 7.5L19.8 16.5L12 21L4.2 16.5L4.2 7.5Z" />
+  </svg>
+)
+
 export const StickyNoteIcon = () => (
   <svg {...base}>
     <path d="M5 4h10l4 4v12H5z" />

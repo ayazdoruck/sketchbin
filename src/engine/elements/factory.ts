@@ -8,6 +8,7 @@ import type {
   ImageElement,
   LinearElement,
   Point,
+  PolygonElement,
   RectangleElement,
   Roughness,
   SketchElement,
@@ -96,6 +97,16 @@ export const createDiamond = (x: number, y: number, style: StyleDefaults): Diamo
 export const createTriangle = (x: number, y: number, style: StyleDefaults): TriangleElement => ({
   ...base('triangle', x, y, style),
   type: 'triangle',
+})
+
+export const MIN_POLYGON_SIDES = 3
+export const MAX_POLYGON_SIDES = 12
+export const DEFAULT_POLYGON_SIDES = 6
+
+export const createPolygon = (x: number, y: number, style: StyleDefaults, sides: number): PolygonElement => ({
+  ...base('polygon', x, y, style),
+  type: 'polygon',
+  sides: Math.min(MAX_POLYGON_SIDES, Math.max(MIN_POLYGON_SIDES, Math.round(sides))),
 })
 
 export const createStar = (x: number, y: number, style: StyleDefaults): StarElement => ({
