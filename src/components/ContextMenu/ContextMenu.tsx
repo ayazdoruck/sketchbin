@@ -1,14 +1,20 @@
+import { useRef } from 'react'
 import { useSceneStore } from '../../state/sceneStore'
 import { useUiStore } from '../../state/uiStore'
 import { copyToClipboard, readClipboardElements } from '../../utils/clipboard'
 import { duplicateElement } from '../../engine/elements/factory'
 import { screenToScene } from '../../engine/geometry/viewport'
+import { usePresence } from '../../hooks/usePresence'
 import styles from './ContextMenu.module.css'
 
 export const ContextMenu = () => {
   const contextMenu = useUiStore((s) => s.contextMenu)
   const setContextMenu = useUiStore((s) => s.setContextMenu)
   const viewport = useUiStore((s) => s.viewport)
+  const { shouldRender, isVisible } = usePresence(contextMenu !== null, 120)
+  const lastMenuRef = useRef(contextMenu)
+  if (contextMenu) lastMenuRef.current = contextMenu
+  const menuPos = contextMenu ?? lastMenuRef.current
 
   const elements = useSceneStore((s) => s.elements)
   const selectedIds = useSceneStore((s) => s.selectedIds)
@@ -23,7 +29,7 @@ export const ContextMenu = () => {
   const groupSelected = useSceneStore((s) => s.groupSelected)
   const ungroupSelected = useSceneStore((s) => s.ungroupSelected)
 
-  if (!contextMenu) return null
+  if (!shouldRender || !menuPos) return null
   const hasSelection = selectedIds.length > 0
   const selectedElements = selectedIds.map((id) => elements[id]).filter(Boolean)
   const close = () => setContextMenu(null)
@@ -35,7 +41,7 @@ export const ContextMenu = () => {
 
   const handleCopy = () => void copyToClipboard(selectedElements as never[])
   const handlePaste = async () => {
-    const scenePoint = screenToScene({ x: contextMenu.x, y: contextMenu.y }, viewport)
+    const scenePoint = screenToScene({ x: menuPos.x, y: menuPos.y }, viewport)
     const copies = await readClipboardElements()
     if (copies.length === 0) return
     const bboxX = Math.min(...copies.map((c) => c.x))
@@ -60,7 +66,7 @@ export const ContextMenu = () => {
   return (
     <>
       <div className={styles.backdrop} onClick={close} onContextMenu={(e) => e.preventDefault()} />
-      <div className={styles.menu} style={{ top: contextMenu.y, left: contextMenu.x }}>
+      <div className={styles.menu} data-visible={isVisible} style={{ top: menuPos.y, left: menuPos.x }}>
         {hasSelection ? (
           <>
             <button type="button" className={styles.item} onClick={run(handleCopy)}>

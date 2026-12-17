@@ -19,8 +19,21 @@
   --sb-shadow-md: 0 4px 12px rgba(30, 25, 15, 0.12), 0 1px 3px rgba(30, 25, 15, 0.08);
   --sb-shadow-lg: 0 12px 32px rgba(30, 25, 15, 0.18), 0 2px 6px rgba(30, 25, 15, 0.1);
 
-  --sb-transition-fast: 110ms cubic-bezier(0.4, 0, 0.2, 1);
-  --sb-transition-base: 160ms cubic-bezier(0.4, 0, 0.2, 1);
+  /* Motion system. Durations are separate tokens (not baked into the transition shorthands below)
+     so keyframe animations can reference a plain time value too. Reduced-motion collapses every
+     duration to near-zero in one place (see the [data-motion='reduced'] block) rather than needing
+     every component to special-case it individually. */
+  --sb-duration-fast: 110ms;
+  --sb-duration-base: 160ms;
+  --sb-duration-slow: 240ms;
+
+  --sb-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --sb-ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
+  --sb-ease-accelerate: cubic-bezier(0.4, 0, 1, 1);
+  --sb-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --sb-transition-fast: var(--sb-duration-fast) var(--sb-ease-standard);
+  --sb-transition-base: var(--sb-duration-base) var(--sb-ease-standard);
 
   --sb-accent: #0f766e;
   --sb-accent-hover: #0b5c56;
@@ -69,4 +82,21 @@
   --sb-text-primary: #f3efe6;
   --sb-text-secondary: #a89f8e;
   --sb-text-on-accent: #0a1210;
+}
+
+/* Reduced motion: either the OS-level preference (when the user hasn't overridden it) or the
+   explicit in-app toggle (`uiStore.motionPreference`, applied as [data-motion] on <html>). Collapsing
+   durations to ~0 here means individual components never need their own reduced-motion branching. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) {
+    --sb-duration-fast: 0.01ms;
+    --sb-duration-base: 0.01ms;
+    --sb-duration-slow: 0.01ms;
+  }
+}
+
+:root[data-motion='reduced'] {
+  --sb-duration-fast: 0.01ms;
+  --sb-duration-base: 0.01ms;
+  --sb-duration-slow: 0.01ms;
 }

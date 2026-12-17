@@ -16,6 +16,15 @@
   flex-direction: column;
   gap: 2px;
   z-index: 26;
+  opacity: 0;
+  transform: scale(0.92);
+  transform-origin: top left;
+  transition: opacity var(--sb-duration-fast) var(--sb-ease-decelerate), transform var(--sb-duration-fast) var(--sb-ease-decelerate);
+}
+
+.menu[data-visible='true'] {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .item {

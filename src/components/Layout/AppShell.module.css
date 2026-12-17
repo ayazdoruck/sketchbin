@@ -9,7 +9,6 @@
   position: absolute;
   bottom: 64px;
   left: 50%;
-  transform: translateX(-50%);
   background: var(--sb-text-primary);
   color: var(--sb-bg-surface);
   padding: 8px 16px;
@@ -19,6 +18,14 @@
   z-index: 50;
   max-width: min(420px, calc(100vw - 32px));
   text-align: center;
+  opacity: 0;
+  transform: translateX(-50%) translateY(6px);
+  transition: opacity var(--sb-duration-base) var(--sb-ease-decelerate), transform var(--sb-duration-base) var(--sb-ease-decelerate);
+}
+
+.toast[data-visible='true'] {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
 }
 
 .brand {

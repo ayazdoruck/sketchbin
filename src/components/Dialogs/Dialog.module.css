@@ -6,6 +6,12 @@
   align-items: center;
   justify-content: center;
   z-index: 40;
+  opacity: 0;
+  transition: opacity var(--sb-duration-base) var(--sb-ease-standard);
+}
+
+.backdrop[data-visible='true'] {
+  opacity: 1;
 }
 
 .dialog {
@@ -17,6 +23,14 @@
   border-radius: var(--sb-radius-lg);
   box-shadow: var(--sb-shadow-lg);
   padding: var(--sb-space-5);
+  opacity: 0;
+  transform: scale(0.95) translateY(6px);
+  transition: opacity var(--sb-duration-base) var(--sb-ease-decelerate), transform var(--sb-duration-base) var(--sb-ease-decelerate);
+}
+
+.dialog[data-visible='true'] {
+  opacity: 1;
+  transform: scale(1) translateY(0);
 }
 
 .header {

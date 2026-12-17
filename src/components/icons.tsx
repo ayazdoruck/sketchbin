@@ -214,3 +214,17 @@ export const CheckIcon = () => (
     <path d="M5 12l5 5 9-10" />
   </svg>
 )
+
+export const SpinnerIcon = () => (
+  <svg {...base} width={14} height={14}>
+    <path d="M12 3a9 9 0 1 1-6.36 2.64" />
+  </svg>
+)
+
+export const AlertIcon = () => (
+  <svg {...base} width={14} height={14}>
+    <path d="M12 4l9 16H3z" />
+    <path d="M12 10v4" />
+    <circle cx="12" cy="17.2" r="0.6" fill="currentColor" stroke="none" />
+  </svg>
+)

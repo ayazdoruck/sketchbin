@@ -30,12 +30,14 @@ mission specifically, starting from Priority 1.
 
 | Item | Status | Note |
 |---|---|---|
-| UI redesign where needed | Not started | |
-| Global animation system | Not started | |
-| Window/modal transitions | Not started | |
+| UI redesign where needed | Not started | No redesign was judged necessary yet beyond the animation pass below; revisit once the dashboard (Priority 3) exists |
+| Global animation system | Done | Duration/easing tokens, reduced-motion (OS + explicit toggle), the `usePresence` open/close pattern — see `docs/animation-system.md` |
+| Window/modal transitions | Done | Both dialogs (shortcuts, clear-confirm), the context menu, and the app-menu dropdown all animate open and closed |
 | Dashboard | Not started | Requires accounts (Priority 3) to be meaningful — a dashboard with no multi-drawing backing store is a shell |
+| Drawing-interface animations | Done (baseline) | Properties-panel slide-in/out, toast in/out, toolbar/panel press+hover feedback, floating-island mount animation, save-status indicator with Saving/Saved/Failed transitions |
 | Responsive layouts | Partial | Baseline mobile-usability fix from the prior session (toolbar scroll) remains; no dedicated mobile interaction redesign yet |
-| Theme system | Done (baseline) | Light/dark/system exists from the prior session; appearance *settings panel*, interface density, and reduced-motion toggle are not started |
+| Theme system | Done | Light/dark/system from the prior session; reduced-motion toggle (system/reduced/full) and localStorage persistence for both now added. Interface density and a full appearance *settings panel* are not started |
+| Local save-status indicator | Done | Saving/Saved/Failed with transitions, deliberately shaped to extend into Priority 3's cloud-sync status later |
 
 ## Priority 3 — Accounts and Cloud
 

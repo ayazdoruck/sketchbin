@@ -310,3 +310,98 @@ previous session plus 15 new).
 
 Proceed to Priority 2 (product experience: animation system, UI polish,
 responsive layout, themes) — see the next entry.
+
+## Priority 2 — Product Experience (animation system)
+
+**Status**: Done for the surfaces that currently exist; Not started for
+surfaces (dashboard, navigation, sidebar) that depend on Priority 3
+
+### 1. What was built
+
+A CSS-first global animation system — no animation library added. Full
+writeup in `docs/animation-system.md`; summary:
+
+- **Design tokens**: separate duration (`--sb-duration-fast/base/slow`) and
+  easing (`--sb-ease-standard/decelerate/accelerate/spring`) tokens in
+  `styles/tokens.css`, with the pre-existing combined `--sb-transition-fast/
+  base` shorthands now built from them instead of hardcoded.
+- **Reduced motion**: three layers — token collapse under
+  `prefers-reduced-motion` or an explicit `[data-motion='reduced']`
+  attribute, a universal `!important` guard in `global.css` as a backstop,
+  and `usePresence` skipping its own JS timing entirely when active. A new
+  **"Reduce motion" toggle** in the app menu (`system` / explicit
+  override), persisted to `localStorage` alongside the theme preference
+  (new: `state/localPrefs.ts` — theme itself is now also persisted across
+  reloads, which it previously was not).
+- **The presence pattern**: `hooks/usePresence.ts` gives any conditionally-
+  rendered element a real open *and* close animation (React alone only gives
+  you "mount," never "animate out, then unmount"). Applied to: both dialogs
+  (`DialogHost.tsx`), the context menu, the app-menu dropdown
+  (`StatusBar.tsx`), the properties panel, and the toast notification.
+- **Mount animations**: the toolbar and both bottom status-bar islands
+  animate in once on load (`animation: ... both`, not a transition, since
+  they have no close state).
+- **Micro-interactions**: press-scale feedback on icon buttons, a transition
+  on `:focus-visible`'s outline, shared `.sb-spin`/`.sb-pulse` loading
+  utility classes.
+- **New save-status indicator** (`components/SaveStatus/
+  SaveStatusIndicator.tsx`): Saving…/Saved/Save failed, reflecting a new
+  `uiStore.saveStatus` state machine driven by `persistence/autosave.ts`.
+  Deliberately shaped so Priority 3's cloud sync extends this same concept
+  (adding offline/sync-pending states) instead of replacing it.
+
+### 2. A real inefficiency fixed in passing
+
+While wiring the save-status indicator into `autosave.ts`, noticed the
+existing autosave subscription fired on *any* `sceneStore` change — including
+a pure selection change that touches no drawing content — scheduling a
+debounced write that would re-save identical data. Tightened the subscription
+to compare `elements`/`elementOrder` specifically (mirroring the pattern the
+`uiStore` viewport subscription already used), directly in service of the
+mission's "avoid unnecessary database writes" requirement. Also guarded
+against overlapping saves (a new save now awaits any save already in flight
+before writing, rather than racing it).
+
+### 3. Tested
+
+`tsc -b` / `npm test` (43/43, unchanged — this phase touched no engine logic)
+/ `npm run build` clean (bundle grew ~1KB JS / ~0.8KB CSS gzipped — the
+animation system added negligible weight, as expected for a CSS-only
+approach). Manually verified in the browser: dialog open/close, context-menu
+open/close at the click point, app-menu open/close with the new "Reduce
+motion" item (toggled on and off, confirmed `data-motion` attribute and the
+`--sb-duration-fast` computed value actually collapse to `0.01ms`), properties
+panel appearing/disappearing with a selection, and the save-status indicator
+showing "Saved" after a scene change.
+
+### 4. Files changed
+
+New: `src/hooks/usePresence.ts`, `src/state/localPrefs.ts`,
+`src/components/SaveStatus/SaveStatusIndicator.{tsx,module.css}`,
+`docs/animation-system.md`. Modified: `styles/tokens.css`, `styles/
+global.css`, `state/uiStore.ts`, `persistence/autosave.ts`,
+`components/Dialogs/DialogHost.tsx` + `Dialog.module.css`,
+`components/ContextMenu/ContextMenu.{tsx,module.css}`,
+`components/StatusBar/StatusBar.{tsx,module.css}`,
+`components/PropertiesPanel/PropertiesPanel.{tsx,module.css}`,
+`components/Layout/AppShell.{tsx,module.css}`,
+`components/Toolbar/Toolbar.module.css`, `components/icons.tsx` (added
+`SpinnerIcon`/`AlertIcon`), `App.tsx` (applies `data-motion`).
+
+### 5. Remaining for Priority 2
+
+UI redesign (if any is judged necessary — none was forced through for its
+own sake this pass), dashboard/navigation/sidebar animations (blocked on
+Priority 3 existing), a dedicated mobile interaction redesign (current
+responsive support is the prior session's baseline toolbar-scroll fix, not a
+touch-first redesign), interface density setting, full appearance settings
+panel.
+
+### 6. Next action
+
+Priority 3 (accounts and cloud) is the next major phase, and requires the
+backend/database decision to be confirmed with the user first (per the
+mission's own rule) plus real Supabase project credentials before anything
+in it can be honestly claimed as working. In the meantime, further Priority 2
+polish or a start on Priority 4 items that don't depend on accounts (e.g.
+additional shape tools, cut, canvas background customization) can continue.

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { DEFAULT_STYLE, type StyleDefaults } from '../engine/elements/factory'
+import { readLocalPrefs, writeLocalPref } from './localPrefs'
 
 export type ToolType =
   | 'selection'
@@ -22,16 +23,28 @@ export interface Viewport {
 
 export type ThemeMode = 'light' | 'dark'
 
+/** Local-autosave lifecycle, shown by `SaveStatusIndicator`. 'idle' = nothing to report yet (no
+ * change has happened this session). This is deliberately the same shape Priority 3's cloud sync
+ * will extend (adding e.g. 'offline'/'sync-pending') rather than a one-off local-only concept. */
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
+
+/** 'system' follows the OS `prefers-reduced-motion` media query; 'reduced'/'full' are explicit
+ * user overrides from the app menu, and win regardless of what the OS reports. */
+export type MotionPreference = 'system' | 'reduced' | 'full'
+
 interface UiState {
   activeTool: ToolType
   toolLocked: boolean
   style: StyleDefaults
   viewport: Viewport
   theme: ThemeMode
+  motionPreference: MotionPreference
   isGridVisible: boolean
   contextMenu: { x: number; y: number } | null
   dialog: 'shortcuts' | 'clear-confirm' | null
   statusMessage: string | null
+  saveStatus: SaveStatus
+  lastSavedAt: number | null
 
   setActiveTool: (tool: ToolType) => void
   setToolLocked: (locked: boolean) => void
@@ -39,14 +52,24 @@ interface UiState {
   setViewport: (patch: Partial<Viewport>) => void
   toggleTheme: () => void
   setTheme: (theme: ThemeMode) => void
+  setMotionPreference: (preference: MotionPreference) => void
+  /** True if animations should be suppressed right now — either the user explicitly chose
+   * 'reduced', or chose 'system' and the OS itself currently reports prefers-reduced-motion. */
+  isReducedMotionActive: () => boolean
   toggleGrid: () => void
   setContextMenu: (menu: { x: number; y: number } | null) => void
   setDialog: (dialog: UiState['dialog']) => void
   setStatusMessage: (message: string | null) => void
+  setSaveStatus: (status: SaveStatus) => void
 }
 
 const prefersDark =
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
+
+const systemPrefersReducedMotion = (): boolean =>
+  typeof window !== 'undefined' && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+
+const savedPrefs = readLocalPrefs()
 
 /** Default ink color per theme — the canvas background itself switches with the theme (see
  * sceneRenderer's palette), so the default stroke color must follow it or new shapes would render
@@ -60,16 +83,21 @@ const swapInkForTheme = (style: StyleDefaults, nextTheme: ThemeMode): StyleDefau
   return { ...style, strokeColor: INK_FOR_THEME[nextTheme] }
 }
 
-export const useUiStore = create<UiState>((set) => ({
+const initialTheme: ThemeMode = savedPrefs.theme ?? (prefersDark ? 'dark' : 'light')
+
+export const useUiStore = create<UiState>((set, get) => ({
   activeTool: 'selection',
   toolLocked: false,
-  style: { ...DEFAULT_STYLE, strokeColor: INK_FOR_THEME[prefersDark ? 'dark' : 'light'] },
+  style: { ...DEFAULT_STYLE, strokeColor: INK_FOR_THEME[initialTheme] },
   viewport: { scrollX: 0, scrollY: 0, zoom: 1 },
-  theme: prefersDark ? 'dark' : 'light',
+  theme: initialTheme,
+  motionPreference: savedPrefs.motionPreference ?? 'system',
   isGridVisible: false,
   contextMenu: null,
   dialog: null,
   statusMessage: null,
+  saveStatus: 'idle',
+  lastSavedAt: null,
 
   setActiveTool: (tool) => set({ activeTool: tool, contextMenu: null }),
   setToolLocked: (locked) => set({ toolLocked: locked }),
@@ -78,11 +106,27 @@ export const useUiStore = create<UiState>((set) => ({
   toggleTheme: () =>
     set((s) => {
       const theme = s.theme === 'light' ? 'dark' : 'light'
+      writeLocalPref('theme', theme)
       return { theme, style: swapInkForTheme(s.style, theme) }
     }),
-  setTheme: (theme) => set((s) => ({ theme, style: swapInkForTheme(s.style, theme) })),
+  setTheme: (theme) =>
+    set((s) => {
+      writeLocalPref('theme', theme)
+      return { theme, style: swapInkForTheme(s.style, theme) }
+    }),
+  setMotionPreference: (preference) => {
+    writeLocalPref('motionPreference', preference)
+    set({ motionPreference: preference })
+  },
+  isReducedMotionActive: () => {
+    const preference = get().motionPreference
+    if (preference === 'reduced') return true
+    if (preference === 'full') return false
+    return systemPrefersReducedMotion()
+  },
   toggleGrid: () => set((s) => ({ isGridVisible: !s.isGridVisible })),
   setContextMenu: (menu) => set({ contextMenu: menu }),
   setDialog: (dialog) => set({ dialog }),
   setStatusMessage: (message) => set({ statusMessage: message }),
+  setSaveStatus: (status) => set({ saveStatus: status, lastSavedAt: status === 'saved' ? Date.now() : get().lastSavedAt }),
 }))

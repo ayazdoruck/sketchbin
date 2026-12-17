@@ -3,11 +3,13 @@ import { useSceneStore } from '../../state/sceneStore'
 import { useUiStore } from '../../state/uiStore'
 import { exportToJson, exportToPng, exportToSvg, downloadBlob, parseSketchbinJson } from '../../persistence/exportImport'
 import { generateId } from '../../engine/elements/factory'
-import { DownloadIcon, MenuIcon, MoonIcon, RedoIcon, SunIcon, TrashIcon, UndoIcon, UploadIcon } from '../icons'
+import { usePresence } from '../../hooks/usePresence'
+import { CheckIcon, DownloadIcon, MenuIcon, MoonIcon, RedoIcon, SunIcon, TrashIcon, UndoIcon, UploadIcon } from '../icons'
 import styles from './StatusBar.module.css'
 
 export const StatusBar = () => {
   const [menuOpen, setMenuOpen] = useState(false)
+  const { shouldRender: menuShouldRender, isVisible: menuVisible } = usePresence(menuOpen, 120)
   const elements = useSceneStore((s) => s.elements)
   const elementOrder = useSceneStore((s) => s.elementOrder)
   const selectedIds = useSceneStore((s) => s.selectedIds)
@@ -20,6 +22,8 @@ export const StatusBar = () => {
   const toggleTheme = useUiStore((s) => s.toggleTheme)
   const isGridVisible = useUiStore((s) => s.isGridVisible)
   const toggleGrid = useUiStore((s) => s.toggleGrid)
+  const setMotionPreference = useUiStore((s) => s.setMotionPreference)
+  const isReducedMotionActive = useUiStore((s) => s.isReducedMotionActive())
   const setDialog = useUiStore((s) => s.setDialog)
   const setStatusMessage = useUiStore((s) => s.setStatusMessage)
 
@@ -72,7 +76,7 @@ export const StatusBar = () => {
 
   return (
     <>
-      {menuOpen && <div className={styles.backdrop} onClick={closeMenu} />}
+      {menuShouldRender && <div className={styles.backdrop} onClick={closeMenu} />}
       <div className={styles.bottomLeft}>
         <button type="button" className={styles.iconButton} title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={() => undo()}>
           <UndoIcon />
@@ -85,8 +89,8 @@ export const StatusBar = () => {
           <button type="button" className={styles.iconButton} title="Menu" onClick={() => setMenuOpen((v) => !v)}>
             <MenuIcon />
           </button>
-          {menuOpen && (
-            <div className={styles.menuPanel}>
+          {menuShouldRender && (
+            <div className={styles.menuPanel} data-visible={menuVisible}>
               <button type="button" className={styles.menuItem} onClick={handleExportPng}>
                 <DownloadIcon /> Export as PNG
               </button>
@@ -112,6 +116,13 @@ export const StatusBar = () => {
               </button>
               <button type="button" className={styles.menuItem} onClick={toggleGrid}>
                 ⊞ {isGridVisible ? 'Hide grid' : 'Show grid'}
+              </button>
+              <button
+                type="button"
+                className={styles.menuItem}
+                onClick={() => setMotionPreference(isReducedMotionActive ? 'full' : 'reduced')}
+              >
+                {isReducedMotionActive ? <CheckIcon /> : <span className={styles.menuItemIconSpacer} />} Reduce motion
               </button>
               <button
                 type="button"

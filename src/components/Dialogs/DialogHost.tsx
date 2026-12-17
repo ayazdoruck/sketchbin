@@ -1,6 +1,8 @@
+import { useRef } from 'react'
 import { useUiStore } from '../../state/uiStore'
 import { useSceneStore } from '../../state/sceneStore'
 import { clearDatabase } from '../../persistence/db'
+import { usePresence } from '../../hooks/usePresence'
 import { CloseIcon } from '../icons'
 import styles from './Dialog.module.css'
 
@@ -36,14 +38,33 @@ export const DialogHost = () => {
   const dialog = useUiStore((s) => s.dialog)
   const setDialog = useUiStore((s) => s.setDialog)
   const replaceScene = useSceneStore((s) => s.replaceScene)
+  const { shouldRender, isVisible } = usePresence(dialog !== null, 160)
 
-  if (!dialog) return null
+  // Keep rendering the last dialog's content while it animates out, even after `dialog` itself
+  // has already flipped to null.
+  const lastDialogRef = useRef(dialog)
+  if (dialog) lastDialogRef.current = dialog
+  const activeDialog = dialog ?? lastDialogRef.current
+
+  if (!shouldRender || !activeDialog) return null
   const close = () => setDialog(null)
 
-  if (dialog === 'shortcuts') {
-    return (
-      <div className={styles.backdrop} onClick={close}>
-        <div className={styles.dialog} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Keyboard shortcuts">
+  const handleConfirmClear = async () => {
+    replaceScene({}, [])
+    await clearDatabase()
+    close()
+  }
+
+  return (
+    <div className={styles.backdrop} data-visible={isVisible} onClick={close}>
+      {activeDialog === 'shortcuts' && (
+        <div
+          className={styles.dialog}
+          data-visible={isVisible}
+          onClick={(e) => e.stopPropagation()}
+          role="dialog"
+          aria-label="Keyboard shortcuts"
+        >
           <div className={styles.header}>
             <h2 className={styles.title}>Keyboard shortcuts</h2>
             <button type="button" className={styles.closeButton} onClick={close} aria-label="Close">
@@ -59,19 +80,16 @@ export const DialogHost = () => {
             ))}
           </div>
         </div>
-      </div>
-    )
-  }
+      )}
 
-  if (dialog === 'clear-confirm') {
-    const handleConfirm = async () => {
-      replaceScene({}, [])
-      await clearDatabase()
-      close()
-    }
-    return (
-      <div className={styles.backdrop} onClick={close}>
-        <div className={styles.dialog} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Clear canvas">
+      {activeDialog === 'clear-confirm' && (
+        <div
+          className={styles.dialog}
+          data-visible={isVisible}
+          onClick={(e) => e.stopPropagation()}
+          role="dialog"
+          aria-label="Clear canvas"
+        >
           <div className={styles.header}>
             <h2 className={styles.title}>Clear the canvas?</h2>
             <button type="button" className={styles.closeButton} onClick={close} aria-label="Close">
@@ -85,14 +103,12 @@ export const DialogHost = () => {
             <button type="button" className={styles.secondaryButton} onClick={close}>
               Cancel
             </button>
-            <button type="button" className={styles.dangerButton} onClick={() => void handleConfirm()}>
+            <button type="button" className={styles.dangerButton} onClick={() => void handleConfirmClear()}>
               Clear canvas
             </button>
           </div>
         </div>
-      </div>
-    )
-  }
-
-  return null
+      )}
+    </div>
+  )
 }

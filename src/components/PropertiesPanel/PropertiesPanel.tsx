@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useSceneStore } from '../../state/sceneStore'
 import { INK_FOR_THEME, useUiStore } from '../../state/uiStore'
+import { usePresence } from '../../hooks/usePresence'
 import type { StyleDefaults } from '../../engine/elements/factory'
 import { duplicateElement } from '../../engine/elements/factory'
 import { isShape, isLinear, type ArrowheadType, type FillStyle, type Roughness, type SketchElement, type StrokeStyle, type TextAlign } from '../../types/elements'
@@ -90,8 +91,9 @@ export const PropertiesPanel = () => {
   )
   const hasSelection = selectedElements.length > 0
   const creationType = CREATION_TOOL_TYPE[activeTool]
+  const { shouldRender, isVisible } = usePresence(hasSelection || Boolean(creationType), 140)
 
-  if (!hasSelection && !creationType) return null
+  if (!shouldRender) return null
 
   const supportsBackground = hasSelection ? selectedElements.some(isShape) : creationType ? ['rectangle', 'diamond', 'ellipse'].includes(creationType) : false
   const supportsStrokeDetails = hasSelection
@@ -128,7 +130,7 @@ export const PropertiesPanel = () => {
   }
 
   return (
-    <div className={styles.panel}>
+    <div className={styles.panel} data-visible={isVisible}>
       {hasStroke && (
         <section className={styles.section}>
           <span className={styles.label}>Stroke</span>

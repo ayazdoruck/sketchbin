@@ -1,3 +1,14 @@
+@keyframes bottomIslandIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .bottomLeft {
   position: absolute;
   bottom: var(--sb-space-4);
@@ -11,6 +22,7 @@
   border-radius: var(--sb-radius-lg);
   box-shadow: var(--sb-shadow-md);
   z-index: 20;
+  animation: bottomIslandIn var(--sb-duration-slow) var(--sb-ease-decelerate) both;
 }
 
 .bottomRight {
@@ -26,6 +38,7 @@
   border-radius: var(--sb-radius-lg);
   box-shadow: var(--sb-shadow-md);
   z-index: 20;
+  animation: bottomIslandIn var(--sb-duration-slow) var(--sb-ease-decelerate) both;
 }
 
 .iconButton {
@@ -38,10 +51,15 @@
   border: none;
   background: transparent;
   color: var(--sb-text-primary);
+  transition: background var(--sb-transition-fast), transform var(--sb-duration-fast) var(--sb-ease-standard);
 }
 
 .iconButton:hover:not(:disabled) {
   background: var(--sb-bg-hover);
+}
+
+.iconButton:active:not(:disabled) {
+  transform: scale(0.92);
 }
 
 .iconButton:disabled {
@@ -83,6 +101,22 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  opacity: 0;
+  transform: scale(0.92) translateY(6px);
+  transform-origin: bottom left;
+  transition: opacity var(--sb-duration-fast) var(--sb-ease-decelerate), transform var(--sb-duration-fast) var(--sb-ease-decelerate);
+}
+
+.menuPanel[data-visible='true'] {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+.menuItemIconSpacer {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: inline-block;
 }
 
 .menuItem {
