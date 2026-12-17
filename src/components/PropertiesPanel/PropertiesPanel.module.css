@@ -1,0 +1,150 @@
+.panel {
+  position: absolute;
+  top: 72px;
+  left: var(--sb-space-4);
+  width: 208px;
+  max-height: calc(100dvh - 160px);
+  overflow-y: auto;
+  background: var(--sb-bg-surface);
+  border: 1px solid var(--sb-border);
+  border-radius: var(--sb-radius-lg);
+  box-shadow: var(--sb-shadow-md);
+  padding: var(--sb-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sb-space-4);
+  z-index: 20;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sb-space-2);
+}
+
+.label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--sb-text-secondary);
+}
+
+.swatchRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--sb-radius-sm);
+  border: 1.5px solid var(--sb-border);
+  cursor: pointer;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.swatch[data-active='true'] {
+  border-color: var(--sb-accent);
+  box-shadow: 0 0 0 2px var(--sb-accent-tint);
+}
+
+.swatchTransparent {
+  background-image: linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+}
+
+.colorInput {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1.5px solid var(--sb-border);
+  border-radius: var(--sb-radius-sm);
+  background: none;
+  cursor: pointer;
+}
+
+.segmented {
+  display: flex;
+  gap: 4px;
+}
+
+.segmentButton {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  border-radius: var(--sb-radius-sm);
+  border: 1px solid var(--sb-border);
+  background: var(--sb-bg-surface);
+  color: var(--sb-text-primary);
+  font-size: 12px;
+}
+
+.segmentButton[data-active='true'] {
+  background: var(--sb-accent);
+  border-color: var(--sb-accent);
+  color: var(--sb-text-on-accent);
+}
+
+.strokeWidthDot {
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.range {
+  width: 100%;
+  accent-color: var(--sb-accent);
+}
+
+.rangeRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sb-space-2);
+}
+
+.rangeValue {
+  font-size: 11px;
+  color: var(--sb-text-secondary);
+  width: 32px;
+  text-align: right;
+}
+
+.actionGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.actionButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  border-radius: var(--sb-radius-sm);
+  border: 1px solid var(--sb-border);
+  background: var(--sb-bg-surface);
+  color: var(--sb-text-primary);
+}
+
+.actionButton:hover {
+  background: var(--sb-bg-hover);
+}
+
+.actionButton.danger:hover {
+  background: var(--sb-danger-tint);
+  color: var(--sb-danger);
+  border-color: var(--sb-danger-tint);
+}
+
+.divider {
+  height: 1px;
+  background: var(--sb-border);
+  margin: 0;
+}

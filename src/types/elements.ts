@@ -1,0 +1,132 @@
+/**
+ * Core data model for every object that can live on the Sketchbin canvas.
+ *
+ * Design notes:
+ * - All geometry is stored in *scene space* (unaffected by zoom/scroll).
+ * - `x`/`y` is always the top-left corner of the element's unrotated bounding box.
+ * - Rotation is stored separately (`angle`, radians) and applied around the box center at render/hit-test time.
+ * - Line/arrow/draw elements store `points` relative to (x, y) so the bounding box stays easy to recompute.
+ */
+
+export type ElementType =
+  | 'rectangle'
+  | 'ellipse'
+  | 'diamond'
+  | 'line'
+  | 'arrow'
+  | 'draw'
+  | 'text'
+  | 'image'
+
+export type StrokeStyle = 'solid' | 'dashed' | 'dotted'
+export type FillStyle = 'hachure' | 'cross-hatch' | 'solid'
+export type Roughness = 'clean' | 'sketchy'
+export type ArrowheadType = 'none' | 'arrow' | 'triangle' | 'dot'
+export type TextAlign = 'left' | 'center' | 'right'
+export type VerticalAlign = 'top' | 'middle' | 'bottom'
+
+export interface Point {
+  x: number
+  y: number
+}
+
+/** Shared visual + transform properties for every element on the scene. */
+export interface BaseElement {
+  id: string
+  type: ElementType
+  x: number
+  y: number
+  width: number
+  height: number
+  angle: number
+  strokeColor: string
+  backgroundColor: string
+  fillStyle: FillStyle
+  strokeWidth: number
+  strokeStyle: StrokeStyle
+  roughness: Roughness
+  opacity: number
+  /** Deterministic seed for the sketchy-stroke jitter so a given element always renders the same way. */
+  seed: number
+  groupIds: string[]
+  /** Monotonically increasing version, bumped on every mutation. Used to short-circuit redraws. */
+  version: number
+  locked: boolean
+}
+
+export interface RectangleElement extends BaseElement {
+  type: 'rectangle'
+  /** Corner radius as a fraction of min(width, height) / 2, 0 = sharp corners. */
+  roundness: number
+}
+
+export interface EllipseElement extends BaseElement {
+  type: 'ellipse'
+}
+
+export interface DiamondElement extends BaseElement {
+  type: 'diamond'
+}
+
+export interface PointBinding {
+  elementId: string
+  /** Focus point on the bound element, normalized 0..1 in each axis of its bounding box. */
+  focus: Point
+  gap: number
+}
+
+export interface LinearElement extends BaseElement {
+  type: 'line' | 'arrow'
+  points: Point[]
+  startArrowhead: ArrowheadType
+  endArrowhead: ArrowheadType
+  startBinding: PointBinding | null
+  endBinding: PointBinding | null
+}
+
+export interface DrawElement extends BaseElement {
+  type: 'draw'
+  points: Point[]
+}
+
+export interface TextElement extends BaseElement {
+  type: 'text'
+  text: string
+  fontSize: number
+  fontFamily: string
+  textAlign: TextAlign
+  verticalAlign: VerticalAlign
+  /** When set, this text is a bound label centered inside its container shape. */
+  containerId: string | null
+  lineHeight: number
+}
+
+export interface ImageElement extends BaseElement {
+  type: 'image'
+  fileId: string
+  naturalWidth: number
+  naturalHeight: number
+}
+
+export type SketchElement =
+  | RectangleElement
+  | EllipseElement
+  | DiamondElement
+  | LinearElement
+  | DrawElement
+  | TextElement
+  | ImageElement
+
+export type ElementMap = Record<string, SketchElement>
+
+export const isLinear = (el: SketchElement): el is LinearElement =>
+  el.type === 'line' || el.type === 'arrow'
+
+export const isShape = (
+  el: SketchElement,
+): el is RectangleElement | EllipseElement | DiamondElement =>
+  el.type === 'rectangle' || el.type === 'ellipse' || el.type === 'diamond'
+
+export const canBindText = (el: SketchElement): boolean => isShape(el)
+
+export const canHaveBackground = (el: SketchElement): boolean => isShape(el)

@@ -1,0 +1,116 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 18, 14, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 40;
+}
+
+.dialog {
+  width: min(440px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  background: var(--sb-bg-surface);
+  border: 1px solid var(--sb-border);
+  border-radius: var(--sb-radius-lg);
+  box-shadow: var(--sb-shadow-lg);
+  padding: var(--sb-space-5);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--sb-space-4);
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.closeButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--sb-radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--sb-text-secondary);
+}
+
+.closeButton:hover {
+  background: var(--sb-bg-hover);
+  color: var(--sb-text-primary);
+}
+
+.shortcutTable {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shortcutRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 2px;
+  font-size: 13px;
+}
+
+.shortcutRow + .shortcutRow {
+  border-top: 1px solid var(--sb-border);
+}
+
+.kbd {
+  font-family: var(--sb-font-mono);
+  font-size: 11px;
+  background: var(--sb-bg-hover);
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.body {
+  font-size: 13px;
+  color: var(--sb-text-secondary);
+  line-height: 1.6;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sb-space-2);
+  margin-top: var(--sb-space-5);
+}
+
+.secondaryButton {
+  padding: 8px 16px;
+  border-radius: var(--sb-radius-sm);
+  border: 1px solid var(--sb-border);
+  background: var(--sb-bg-surface);
+  color: var(--sb-text-primary);
+  font-size: 13px;
+}
+
+.secondaryButton:hover {
+  background: var(--sb-bg-hover);
+}
+
+.dangerButton {
+  padding: 8px 16px;
+  border-radius: var(--sb-radius-sm);
+  border: 1px solid var(--sb-danger);
+  background: var(--sb-danger);
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.dangerButton:hover {
+  filter: brightness(0.95);
+}

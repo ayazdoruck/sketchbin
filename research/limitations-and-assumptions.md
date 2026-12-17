@@ -1,0 +1,43 @@
+# Limitations, Methodology Notes, and Open Assumptions
+
+This file is the honest account of what this research could and could not verify, and exactly how it was produced, so the Sketchbin team can calibrate how much weight to put on each other document.
+
+## 1. Tooling reality vs. the original brief
+
+The brief asked us to use REA's `mcp__rea__capture_browser_scenario` to "click tools, draw shapes, open menus" by scripting an `actions` array. In practice, **`capture_browser_scenario`'s `actions` schema only supports**: `goto`, `click`, `fill`, `press`, `select_option`, `check`, `uncheck`, `wait_for`, `request`, `wait_for_timeout` (confirmed by triggering the tool's own schema-validation error and reading back its reported enum). There is **no drag/mouse-coordinate primitive** in that tool — `click` clicks a located element, it does not support an arbitrary mousedown-move-mouseup gesture at raw pixel coordinates. That makes it unsuitable, by itself, for testing a canvas-drawing application where nearly every core interaction (drawing a shape, resizing, rotating, rubber-band selecting, panning) is a drag gesture at specific canvas coordinates rather than a click on a named, selector-addressable element.
+
+**What we did instead**: we launched the provided local Chromium (`/usr/bin/chromium`) ourselves, headless, with a remote-debugging port open (`--remote-debugging-port=9222`), and drove it directly via the Chrome DevTools Protocol using a small Python script we wrote for this session (`cdp.py`, using the `websockets` package, both already available in the environment). This let us dispatch real `Input.dispatchMouseEvent` (press/move/release sequences, i.e. genuine drags) and `Input.dispatchKeyEvent` sequences, and call `Page.captureScreenshot` for pixel-exact screenshots at each step. We used REA's own `inspect_web_page` and `list_browser_targets` against the same CDP endpoint for the network/storage/DOM/accessibility findings in `technical-observations.md`, and REA's `capture_web_screenshot` once early on to confirm the tool worked end-to-end.
+
+**Why this matters for you**: every finding tagged "Verified" in these documents reflects an actual mouse drag or keypress dispatched to the live page and an actual before/after screenshot or DOM/localStorage read — not a guess, and not something achieved purely through REA's scripted-click action vocabulary. We are flagging this prominently because it is a genuine deviation from the literal tool-usage instructions in the brief, made in order to actually accomplish the brief's *substantive* goal (thorough behavioral research of a canvas-drawing app). If strict `capture_browser_scenario`-only usage is a hard requirement going forward, note that tool cannot currently exercise drag-based canvas interactions at all.
+
+## 2. Automation-harness quirks (not product bugs)
+
+Two artifacts we hit were caused by our own CDP scripting, not by Excalidraw:
+1. An early text-entry test showed doubled characters (e.g. "HHeellllo") because our first `type` implementation dispatched both a `keyDown` (with a `text` payload) and a separate `char` event for the same character, double-inserting it. Fixed by sending only `char` events; redone cleanly afterward (see `shots/12b-text-tool-clean.png` equivalent finding in `workflows.md`).
+2. Several multi-modifier/symbol shortcuts (e.g. Ctrl+Zoom-in, Alt+Shift+D for dark mode) silently failed at first because we omitted the `code` field (e.g. `"Equal"`, `"KeyD"`) on synthetic key events — Chrome set `ctrlKey`/`altKey`/`shiftKey` correctly regardless, but the app's shortcut matching appears to also check `event.code` for some bindings. Once we added a `code` lookup table to our script, every previously-failing shortcut we retried worked. This is called out explicitly in `interaction-analysis.md` so the shortcut table there isn't misread as "most shortcuts don't work" — they do; our first attempts were the limitation.
+
+A third, environment-level quirk: a `Emulation.setDeviceMetricsOverride` mobile-viewport change we applied in a short-lived CDP connection **reverted** once that specific WebSocket session disconnected (closing a CDP debugging connection appears to clear emulation overrides, similar to closing Chrome's own DevTools device toolbar). That meant our follow-up screenshot (meant to show the properties panel layout on mobile) was taken back at the default desktop viewport. We still captured the **initial** mobile toolbar relocation convincingly, but not a second mobile interaction state. This is noted as an open gap in `application-overview.md` §4.
+
+## 3. Deliberately out-of-scope / not attempted
+
+Per the brief's explicit instructions and our own judgment about what a legitimate, non-invasive competitor/UX study should do:
+- **No account was created**, so anything gated behind sign-in (Excalidraw+, possibly cloud-saved scenes, "Text to diagram…"/"Mermaid to Excalidraw…" AI features seen only as Command Palette labels) is entirely unverified beyond the fact that a menu entry exists.
+- **No live collaboration session was started** and **no shareable link was generated** — we fully captured the pre-session dialog UI, but nothing about the actual multiplexed/collaborative editing experience, presence indicators, or conflict resolution.
+- **No real file was uploaded** for image insertion, so the image tool, image cropping, and drag-and-drop file handling are entirely undocumented beyond "a toolbar slot and shortcut for them exist."
+- **No application source code, bundled JavaScript, or build artifacts were read or decompiled.** All technical inferences about underlying architecture (fractional-indexing z-order, `rough.js`-style seeded rendering, i18next, PWA/service-worker caching) are explicitly derived from *observable runtime behavior and persisted client-state* (localStorage contents, DOM class names, network/service-worker presence) — never from source inspection — consistent with the brief's "black-box" and "no proprietary source extraction" constraints.
+- **No performance profiling** (CPU/memory/timeline) was run; performance notes in `technical-observations.md` are explicitly qualitative, not benchmarked.
+- A handful of documented-but-not-independently-re-tested shortcuts/features are called out inline, per-file, with an explicit "Inferred: documented but not re-tested" tag rather than silently treated as verified (e.g., zoom-to-fit, deep-select modifiers, Alt-drag duplicate, z-order reordering with actually overlapping shapes, undo/redo across many steps).
+
+## 4. Assumptions carried into the documents
+
+- The product's own privacy/encryption claim in the Live Collaboration dialog ("end-to-end encrypted, fully private, not even our server can see what you draw") is reported as an **observed UI string**, not as an audited, independently-verified security property. Sketchbin should not treat this as a verified technical fact, only as Excalidraw's own marketing claim.
+- Dark-mode's stroke-color inversion being a render-time transform (rather than a data rewrite) is a reasonable inference from visual behavior, not confirmed by re-diffing the stored element JSON before/after the theme toggle.
+- The "fractional indexing" explanation for the `index: "a9"` field in persisted elements is our own reasonable technical inference from the *shape* of the value (a short sortable string rather than an integer), not a confirmed algorithm — we did not create enough elements/reorders to reverse-engineer the exact indexing scheme.
+- General framework/library attributions (i18next, naming-convention-only CSS guesses) are explicitly marked weak/circumstantial in `technical-observations.md` §5 and should not be treated as confirmed architecture facts.
+
+## 5. What we'd recommend doing next, if more verification is wanted
+
+1. A short, deliberate pass with a *persistent* single CDP connection (not reconnecting per action) to properly capture the mobile-viewport properties-panel layout and other emulation-dependent states that reverted on us this round.
+2. A real (disposable, test-only) sign-up to see what, if anything, changes for an authenticated session, if that's useful competitive information for Sketchbin.
+3. A deliberate, consenting two-browser live-collaboration test (two local Chromium instances, both under our own control) if multi-user editing UX is a priority for Sketchbin's own roadmap.
+4. A real image-upload test and a real Open/Save-to-disk round trip, to document the file formats and on-disk scene-file structure (the "Embed scene" export option strongly suggests exported PNG/SVG files can carry the full editable scene embedded in their metadata — worth confirming directly by actually exporting and re-opening a file).

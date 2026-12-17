@@ -1,0 +1,245 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSceneStore } from '../../state/sceneStore'
+import { useUiStore } from '../../state/uiStore'
+import { ToolController, type Marquee } from '../../engine/tools/toolController'
+import { renderScene } from '../../engine/render/sceneRenderer'
+import { screenToScene, zoomAtPoint } from '../../engine/geometry/viewport'
+import { setCanvasSize } from '../../state/canvasSize'
+import { loadFileBlob } from '../../persistence/db'
+import { pickAndStoreImage } from '../../persistence/imageImport'
+import { createImage } from '../../engine/elements/factory'
+import type { Point } from '../../types/elements'
+import { TextEditorOverlay } from './TextEditorOverlay'
+import styles from './CanvasStage.module.css'
+
+const isEditableTarget = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.isContentEditable)
+
+export const CanvasStage = () => {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const controllerRef = useRef<ToolController>(new ToolController())
+  const [marquee, setMarquee] = useState<Marquee | null>(null)
+  const imageCache = useMemo(() => new Map<string, HTMLImageElement>(), [])
+  const [imageTick, setImageTick] = useState(0)
+  const [isSpacePanning, setIsSpacePanning] = useState(false)
+  const [cursor, setCursor] = useState('default')
+
+  const elements = useSceneStore((s) => s.elements)
+  const elementOrder = useSceneStore((s) => s.elementOrder)
+  const selectedIds = useSceneStore((s) => s.selectedIds)
+  const editingTextId = useSceneStore((s) => s.editingTextId)
+  const version = useSceneStore((s) => s.version)
+
+  const viewport = useUiStore((s) => s.viewport)
+  const theme = useUiStore((s) => s.theme)
+  const isGridVisible = useUiStore((s) => s.isGridVisible)
+  const activeTool = useUiStore((s) => s.activeTool)
+  const toolLocked = useUiStore((s) => s.toolLocked)
+  const setActiveTool = useUiStore((s) => s.setActiveTool)
+  const setContextMenu = useUiStore((s) => s.setContextMenu)
+  const style = useUiStore((s) => s.style)
+
+  useEffect(() => {
+    controllerRef.current.onMarqueeChange = setMarquee
+  }, [])
+
+  // Load bitmap data for any image elements that are not yet cached.
+  useEffect(() => {
+    let cancelled = false
+    const imageEls = elementOrder.map((id) => elements[id]).filter((e) => e?.type === 'image')
+    ;(async () => {
+      for (const el of imageEls) {
+        if (!el || el.type !== 'image' || imageCache.has(el.fileId)) continue
+        const stored = await loadFileBlob(el.fileId)
+        if (!stored || cancelled) continue
+        const url = URL.createObjectURL(stored.blob)
+        const img = new Image()
+        img.onload = () => {
+          imageCache.set(el.fileId, img)
+          if (!cancelled) setImageTick((t) => t + 1)
+        }
+        img.src = url
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [elements, elementOrder, imageCache])
+
+  // Main draw effect — re-render the canvas whenever anything visually relevant changes.
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    renderScene(canvas, {
+      elements,
+      elementOrder,
+      selectedIds,
+      viewport,
+      theme,
+      editingTextId,
+      isGridVisible,
+      imageCache,
+      marquee,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elements, elementOrder, selectedIds, viewport, theme, editingTextId, isGridVisible, marquee, imageTick, version])
+
+  // Redraw on container resize.
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const container = containerRef.current
+    if (!canvas || !container) return
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0]
+      if (entry) setCanvasSize(entry.contentRect.width, entry.contentRect.height)
+      renderScene(canvas, { elements, elementOrder, selectedIds, viewport, theme, editingTextId, isGridVisible, imageCache, marquee })
+    })
+    observer.observe(container)
+    setCanvasSize(container.clientWidth, container.clientHeight)
+    return () => observer.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Spacebar-held temporary pan.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !isEditableTarget(e.target) && !e.repeat) {
+        setIsSpacePanning(true)
+      }
+    }
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') setIsSpacePanning(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+    }
+  }, [])
+
+  const toScenePoint = (e: { clientX: number; clientY: number }): Point => {
+    const rect = canvasRef.current!.getBoundingClientRect()
+    return screenToScene({ x: e.clientX - rect.left, y: e.clientY - rect.top }, viewport)
+  }
+
+  const handleImageToolClick = async (point: Point) => {
+    const result = await pickAndStoreImage()
+    if (!result) {
+      if (!toolLocked) setActiveTool('selection')
+      return
+    }
+    const maxDim = 420
+    const scale = Math.min(1, maxDim / Math.max(result.naturalWidth, result.naturalHeight))
+    const width = result.naturalWidth * scale
+    const height = result.naturalHeight * scale
+    const scene = useSceneStore.getState()
+    scene.beginHistoryEntry()
+    const el = createImage(point.x - width / 2, point.y - height / 2, width, height, result.fileId, style)
+    scene.addElement(el)
+    scene.setSelectedIds([el.id])
+    if (!toolLocked) setActiveTool('selection')
+  }
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button === 2) return
+    setContextMenu(null)
+    const scenePoint = toScenePoint(e)
+
+    if (activeTool === 'image' && e.button === 0) {
+      void handleImageToolClick(scenePoint)
+      return
+    }
+
+    canvasRef.current?.setPointerCapture(e.pointerId)
+    const forceTool = isSpacePanning || e.button === 1 ? 'pan' : undefined
+    controllerRef.current.pointerDown({ scenePoint, shiftKey: e.shiftKey, altKey: e.altKey }, forceTool)
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const scenePoint = toScenePoint(e)
+    controllerRef.current.pointerMove({ scenePoint, shiftKey: e.shiftKey, altKey: e.altKey })
+
+    if (isSpacePanning) {
+      setCursor('grabbing')
+      return
+    }
+    if (activeTool === 'selection') {
+      const hint = controllerRef.current.getCursorHint(scenePoint)
+      setCursor(hint ?? 'default')
+    } else if (activeTool === 'pan') {
+      setCursor('grab')
+    } else if (activeTool === 'eraser') {
+      setCursor('cell')
+    } else if (activeTool === 'text') {
+      setCursor('text')
+    } else {
+      setCursor('crosshair')
+    }
+  }
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const scenePoint = toScenePoint(e)
+    controllerRef.current.pointerUp({ scenePoint, shiftKey: e.shiftKey, altKey: e.altKey })
+    if (canvasRef.current?.hasPointerCapture(e.pointerId)) canvasRef.current.releasePointerCapture(e.pointerId)
+  }
+
+  const handleDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (activeTool !== 'selection') return
+    controllerRef.current.doubleClick({ scenePoint: toScenePoint(e), shiftKey: e.shiftKey, altKey: e.altKey })
+  }
+
+  const handleContextMenu = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    e.preventDefault()
+    if (activeTool !== 'selection') return
+    const scenePoint = toScenePoint(e)
+    const scene = useSceneStore.getState()
+    const hit = controllerRef.current.hitTestForCursor(scenePoint)
+    if (hit && !scene.selectedIds.includes(hit.id)) scene.setSelectedIds([hit.id])
+    else if (!hit) scene.clearSelection()
+    setContextMenu({ x: e.clientX, y: e.clientY })
+  }
+
+  // React attaches onWheel as a passive listener, which silently ignores preventDefault() — wheel/zoom
+  // needs a real non-passive native listener so Ctrl+wheel doesn't also trigger the browser's own zoom.
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const onWheelNative = (e: WheelEvent) => {
+      e.preventDefault()
+      const currentViewport = useUiStore.getState().viewport
+      if (e.ctrlKey || e.metaKey) {
+        const rect = canvas.getBoundingClientRect()
+        const pivot = { x: e.clientX - rect.left, y: e.clientY - rect.top }
+        const factor = Math.exp(-e.deltaY * 0.0015)
+        useUiStore.getState().setViewport(zoomAtPoint(currentViewport, currentViewport.zoom * factor, pivot))
+      } else {
+        useUiStore.getState().setViewport({
+          scrollX: currentViewport.scrollX - e.deltaX / currentViewport.zoom,
+          scrollY: currentViewport.scrollY - e.deltaY / currentViewport.zoom,
+        })
+      }
+    }
+    canvas.addEventListener('wheel', onWheelNative, { passive: false })
+    return () => canvas.removeEventListener('wheel', onWheelNative)
+  }, [])
+
+  return (
+    <div ref={containerRef} className={styles.stage}>
+      <canvas
+        ref={canvasRef}
+        className={styles.canvas}
+        style={{ cursor }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onDoubleClick={handleDoubleClick}
+        onContextMenu={handleContextMenu}
+        role="img"
+        aria-label="Drawing canvas"
+      />
+      <TextEditorOverlay />
+    </div>
+  )
+}

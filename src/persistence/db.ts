@@ -1,0 +1,88 @@
+const DB_NAME = 'sketchbin-db'
+const DB_VERSION = 1
+const SCENES_STORE = 'scenes'
+const FILES_STORE = 'files'
+export const CURRENT_SCENE_ID = 'current'
+
+let dbPromise: Promise<IDBDatabase> | null = null
+
+export const openDatabase = (): Promise<IDBDatabase> => {
+  if (dbPromise) return dbPromise
+  dbPromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION)
+    request.onupgradeneeded = () => {
+      const db = request.result
+      if (!db.objectStoreNames.contains(SCENES_STORE)) db.createObjectStore(SCENES_STORE, { keyPath: 'id' })
+      if (!db.objectStoreNames.contains(FILES_STORE)) db.createObjectStore(FILES_STORE, { keyPath: 'id' })
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+  return dbPromise
+}
+
+export interface PersistedScene {
+  id: string
+  elements: Record<string, unknown>
+  elementOrder: string[]
+  viewport: { scrollX: number; scrollY: number; zoom: number }
+  updatedAt: number
+}
+
+export const saveSceneToDb = async (scene: Omit<PersistedScene, 'id' | 'updatedAt'>): Promise<void> => {
+  const db = await openDatabase()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(SCENES_STORE, 'readwrite')
+    tx.objectStore(SCENES_STORE).put({ id: CURRENT_SCENE_ID, ...scene, updatedAt: Date.now() })
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
+}
+
+export const loadSceneFromDb = async (): Promise<PersistedScene | null> => {
+  const db = await openDatabase()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SCENES_STORE, 'readonly')
+    const req = tx.objectStore(SCENES_STORE).get(CURRENT_SCENE_ID)
+    req.onsuccess = () => resolve((req.result as PersistedScene | undefined) ?? null)
+    req.onerror = () => reject(req.error)
+  })
+}
+
+export const saveFileBlob = async (id: string, blob: Blob, mimeType: string): Promise<void> => {
+  const db = await openDatabase()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(FILES_STORE, 'readwrite')
+    tx.objectStore(FILES_STORE).put({ id, blob, mimeType, createdAt: Date.now() })
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
+}
+
+export const loadFileBlob = async (id: string): Promise<{ blob: Blob; mimeType: string } | null> => {
+  const db = await openDatabase()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(FILES_STORE, 'readonly')
+    const req = tx.objectStore(FILES_STORE).get(id)
+    req.onsuccess = () => {
+      const result = req.result as { blob: Blob; mimeType: string } | undefined
+      resolve(result ? { blob: result.blob, mimeType: result.mimeType } : null)
+    }
+    req.onerror = () => reject(req.error)
+  })
+}
+
+export const clearDatabase = async (): Promise<void> => {
+  const db = await openDatabase()
+  await Promise.all(
+    [SCENES_STORE, FILES_STORE].map(
+      (store) =>
+        new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(store, 'readwrite')
+          tx.objectStore(store).clear()
+          tx.oncomplete = () => resolve()
+          tx.onerror = () => reject(tx.error)
+        }),
+    ),
+  )
+}

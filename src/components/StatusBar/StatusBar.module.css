@@ -1,0 +1,128 @@
+.bottomLeft {
+  position: absolute;
+  bottom: var(--sb-space-4);
+  left: var(--sb-space-4);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: var(--sb-bg-surface);
+  border: 1px solid var(--sb-border);
+  border-radius: var(--sb-radius-lg);
+  box-shadow: var(--sb-shadow-md);
+  z-index: 20;
+}
+
+.bottomRight {
+  position: absolute;
+  bottom: var(--sb-space-4);
+  right: var(--sb-space-4);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: var(--sb-bg-surface);
+  border: 1px solid var(--sb-border);
+  border-radius: var(--sb-radius-lg);
+  box-shadow: var(--sb-shadow-md);
+  z-index: 20;
+}
+
+.iconButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--sb-radius-md);
+  border: none;
+  background: transparent;
+  color: var(--sb-text-primary);
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--sb-bg-hover);
+}
+
+.iconButton:disabled {
+  opacity: 0.35;
+}
+
+.zoomLabel {
+  min-width: 48px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--sb-text-secondary);
+  background: transparent;
+  border: none;
+  height: 36px;
+}
+
+.zoomLabel:hover {
+  color: var(--sb-text-primary);
+}
+
+.divider {
+  width: 1px;
+  height: 22px;
+  background: var(--sb-border);
+  margin: 0 2px;
+}
+
+.menuPanel {
+  position: absolute;
+  bottom: 48px;
+  left: 0;
+  min-width: 220px;
+  background: var(--sb-bg-surface);
+  border: 1px solid var(--sb-border);
+  border-radius: var(--sb-radius-md);
+  box-shadow: var(--sb-shadow-lg);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--sb-space-2);
+  padding: 8px 10px;
+  border-radius: var(--sb-radius-sm);
+  border: none;
+  background: none;
+  text-align: left;
+  color: var(--sb-text-primary);
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menuItem:hover {
+  background: var(--sb-bg-hover);
+}
+
+.menuItem.danger {
+  color: var(--sb-danger);
+}
+
+.menuShortcut {
+  margin-left: auto;
+  font-family: var(--sb-font-mono);
+  font-size: 11px;
+  color: var(--sb-text-secondary);
+}
+
+.menuDivider {
+  height: 1px;
+  background: var(--sb-border);
+  margin: 4px 2px;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+}

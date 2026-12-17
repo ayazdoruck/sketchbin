@@ -1,0 +1,212 @@
+# Sketchbin — Technical Decisions
+
+Format per decision: **Chosen** / **Why** / **Alternatives considered** /
+**Consequences**.
+
+## 1. Rendering: Canvas 2D, not SVG
+
+**Chosen**: a single `<canvas>`, redrawn imperatively on state change.
+
+**Why**: the drawing engine repaints the *whole* visible scene on most
+interactions anyway (drag, resize, pan, zoom all move or resize multiple
+things at once), so an immediate-mode renderer is a natural fit; freehand
+strokes and the hand-drawn "sketchy" stroke jitter are inherently path/pixel
+operations; PNG export is a single `canvas.toBlob()` call with no
+serialization step.
+
+**Alternatives considered**: SVG, where every element is a DOM node. This
+would have made hit-testing and the selection UI "free" (native DOM
+`getBoundingClientRect`/event targets) and made SVG export trivial
+(serialize the existing DOM). It loses on freehand-stroke smoothness/perf at
+large point counts and couples the document structure to the DOM, which
+matters less for this product's expected scene sizes but was still judged
+the weaker fit for a sketch-first (not diagram-precision-first) tool.
+
+**Consequences**: hit-testing, resize/rotate handles, and the selection
+overlay are hand-written (`engine/geometry/hitTest.ts`, the overlay code in
+`sceneRenderer.ts`) instead of inherited from the DOM. SVG export is a
+*separate* serializer (`exportImport.ts#svgForElement`), not a reuse of the
+canvas renderer, because the two renderers draw genuinely different output
+(sketchy canvas jitter vs. clean SVG primitives).
+
+## 2. State: Zustand, two stores
+
+**Chosen**: Zustand, split into `sceneStore` (the drawing) and `uiStore`
+(everything about how it's currently being viewed/edited). Full reasoning in
+`state-management.md` §1.
+
+**Alternatives considered**: Redux Toolkit (more ceremony for no concrete
+benefit here — no time-travel debugging requirement, no large team needing
+enforced action/reducer conventions); React Context + `useReducer` (would
+require wrapping consumers in `useSyncExternalStore`-style patterns anyway to
+avoid re-rendering the whole tree on every pointer move, which Zustand already
+solves).
+
+**Consequences**: non-React engine code calls `store.getState()`/`setState()`
+directly, keeping `engine/` framework-agnostic (see `architecture.md` §1).
+
+## 3. Styling: CSS Modules + CSS custom-property design tokens, not Tailwind
+
+**Chosen**: hand-authored CSS Modules per component, with a shared
+`styles/tokens.css` defining color/spacing/radius/shadow/typography custom
+properties (light and dark values swapped via `[data-theme]`).
+
+**Why**: Sketchbin's chrome is a small, fixed set of bespoke floating panels
+(toolbar, properties panel, status bars, dialogs) with a deliberately original
+visual identity — not a large app assembled from many ad-hoc utility-class
+combinations. Centralized tokens plus scoped per-component stylesheets gave
+precise control over that identity with no build-time utility-generation step
+and no risk of class-name collisions, at the cost of writing CSS by hand
+rather than composing utilities.
+
+**Alternatives considered**: Tailwind CSS (the brief's other suggested
+option). Rejected for this project specifically because a hand-crafted,
+non-generic look benefits more from named, reusable tokens than from utility
+classes, and the component count here is small enough that CSS Modules carry
+no real maintenance cost.
+
+## 4. Undo/redo: full-snapshot history, not command/patch replay
+
+**Chosen**: see `state-management.md` §2 — `beginHistoryEntry()` captures a
+deep-cloned `{ elements, elementOrder }`before a discrete change; undo/redo
+swap the whole pair.
+
+**Alternatives considered**: a command pattern recording an inverse operation
+per action type (`MoveCommand`, `ResizeCommand`, `DeleteCommand`, ...). This is
+more memory-efficient for very large scenes and allows finer-grained
+operational-transform-style merging (useful for real-time collaboration,
+which Sketchbin does not implement). It requires writing and maintaining a
+correct inverse for every mutation, including compound ones like group/ungroup
+or a multi-element resize.
+
+**Consequences**: history entries are O(scene size) in memory, capped at 100
+entries — acceptable for a single-user, browser-local app at the scale this
+product targets. Every new element type or mutation automatically participates
+in undo/redo correctly with zero extra code, since nothing needs to also write
+an inverse-operation branch.
+
+## 5. Persistence: hand-written IndexedDB wrapper, no `idb`/Dexie dependency
+
+**Chosen**: a ~70-line direct wrapper (`persistence/db.ts`) over the native
+`indexedDB` API.
+
+**Why**: Sketchbin's storage needs are two object stores and four operations
+(get/put scene, get/put file blob) — small enough that a dependency
+(even a 1KB one like `idb`) would be pure overhead for the amount of
+boilerplate it would actually remove. Consistent with the brief's "no
+unnecessary dependencies" requirement.
+
+## 6. Hand-drawn stroke style: RoughJS, revised from an original jitter technique
+
+**Current choice**: `engine/render/roughOptions.ts` + `shapeRenderers.ts` use
+[RoughJS](https://roughjs.com) (`rc.rectangle`/`rc.ellipse`/`rc.polygon`/
+`rc.linearPath`/`rc.path`, bound to the live canvas context via
+`rough.canvas(canvas)`) to draw every `roughness: 'sketchy'` shape, line, and
+arrowhead. `roughness: 'clean'` elements are unaffected and still use plain,
+precise Canvas 2D paths (`ctx.rect`/`ctx.ellipse`/custom polygons) with no
+RoughJS involvement, so a user who wants crisp geometry still gets exactly
+that.
+
+**History of this decision**: the first implementation of this subsystem was
+a small original technique — stroking each path twice with seeded-random
+per-segment offsets (`createSeededRandom`, a mulberry32 PRNG) — specifically
+to avoid depending on the same hand-drawn-rendering library the reference
+product uses. In practice that approach under-delivered: corners on filled
+shapes (especially the rounded rectangle, approximated as a beveled polygon)
+read as stiff and "faceted" rather than hand-drawn, and the jitter was too
+subtle to convincingly sell the sketch aesthetic that is this product's core
+visual identity. Revisited after direct feedback that shapes — the rounded
+rectangle in particular — looked poor.
+
+**Why RoughJS specifically**: it is a general-purpose, MIT-licensed,
+third-party open-source rendering library (not the reference product's source
+code, branding, or any proprietary asset) built exactly for this problem —
+procedurally generating hand-drawn-looking strokes and fills (hachure,
+cross-hatch, solid) from arbitrary vector geometry, including real SVG-path
+input via `rc.path()`, which is what makes a properly *rounded* hand-drawn
+rectangle possible at all. Using it is no different, licensing- or
+originality-wise, than depending on any other narrowly-scoped open-source
+utility library (compare to how this project already depends on React,
+Vite, or Zustand rather than hand-rolling those). It is a deliberate reversal
+of the earlier "no dependency" stance specifically for this one subsystem,
+made because the in-house version was not good enough and a mature,
+purpose-built library closes that gap directly — consistent with "no fake
+implementations presented as finished features."
+
+**Consequences**: `roughOptions.ts` maps Sketchbin's own style fields
+(`strokeColor`, `strokeWidth`, `strokeStyle`, `backgroundColor`, `fillStyle`,
+`seed`) to RoughJS's `Options`, so none of `types/elements.ts`,
+`sceneStore`, or any tool/UI code changed — the swap was fully contained to
+the rendering layer, which is exactly the payoff of keeping rendering behind
+its own module boundary (`architecture.md` §1). `roughness: 'clean' |
+'sketchy'` remains a per-element enum (not a continuous "roughness amount")
+for the same reason as before — it is the two states users actually choose
+between. The production bundle grew by roughly 9KB gzipped as a result —
+judged a reasonable cost for the visual-quality gain in a product whose main
+selling point *is* its hand-drawn look. SVG export (`persistence/
+exportImport.ts`) still uses its own independent, clean-vector serializer
+and does not (yet) route through RoughJS's SVG mode — see `progress.md` for
+this as a follow-up.
+
+## 7. Arrow-to-shape binding: fixed bounding-box fraction, not edge-sliding
+
+**Chosen**: see `data-model.md` §3 — a bound endpoint is anchored at a fixed
+`(fx, fy)` fraction of the shape's bounding box, recomputed on every move/
+resize of that shape.
+
+**Alternatives considered**: the reference product's approach, where the
+attach point slides along the shape's silhouette based on the angle toward the
+arrow's other endpoint (so the arrow always looks like it exits from the
+"nearest" edge even as the shapes are rearranged).
+
+**Why not**: materially more geometry work (continuous closest-point-on-
+silhouette computation, redone on every frame of every connected shape's
+move) for a secondary/advanced-tier feature (per the research's own feature
+tiering). The fixed-fraction approach still correctly keeps arrows attached
+through moves and resizes — the core value — and is honestly documented as a
+simplification rather than silently passed off as feature-complete.
+
+**Consequences**: rotating a bound shape does not re-anchor its arrows (a
+documented limitation — see `progress.md`); binding detection also ignores
+rotation when deciding whether an endpoint landed on a shape.
+
+## 8. Theme toggle does not recolor existing elements
+
+**Chosen**: switching light/dark only changes the *default* stroke color
+offered for newly created elements (`uiStore`'s `INK_FOR_THEME` swap); already-
+drawn elements keep their literal stored `strokeColor`.
+
+**Alternatives considered**: the reference product's behavior, confirmed by
+research (`research/visual-design-system.md` §1) to re-render near-black/near-
+white strokes inverted at draw time while leaving the stored value untouched.
+
+**Why not**: that approach is a specific heuristic (invert colors near the
+grayscale extremes) that silently changes what's *drawn* without changing
+what's *stored*, which can surprise users inspecting exported files or JSON.
+Sketchbin's simpler rule — stored data is always literally what you see,
+only fresh defaults adapt — was judged more predictable and easier to
+reason about, as an independent product decision.
+
+## 9. One continuous autosaved scene, not a multi-file manager
+
+**Chosen**: a single working drawing, autosaved continuously to IndexedDB
+(`scenes` store, one document keyed `"current"`), with explicit "Save as
+Sketchbin file" / "Open Sketchbin file" for named `.json` files on disk.
+
+**Why**: matches the reference product's own default, verified experience
+(research: `workflows.md`, `technical-observations.md`) of "the canvas you
+left is the canvas you get back," which is the behavior most directly required
+by the brief's Phase 6 ("automatic local saving," "reopening previous
+drawings"). A full multi-document project/file browser was judged out of
+scope for this iteration (see `progress.md`/`implementation-plan.md`).
+
+## 10. IDs and small utilities: platform APIs over micro-dependencies
+
+**Chosen**: `crypto.randomUUID()` for element/binding ids (no `nanoid`/`uuid`
+package); hand-written inline SVG icons in `components/icons.tsx` (no icon
+library). Both are one-line-or-equivalent needs already covered natively by
+evergreen browsers, so adding a package for either would be pure dependency
+weight with no functional gain — directly in service of the brief's "no
+unnecessary dependencies" requirement. The icon set is also, independently,
+required to be original rather than reused from the reference product's own
+iconography.

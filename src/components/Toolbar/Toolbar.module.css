@@ -1,0 +1,82 @@
+.toolbar {
+  position: absolute;
+  top: var(--sb-space-4);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: var(--sb-bg-surface);
+  border: 1px solid var(--sb-border);
+  border-radius: var(--sb-radius-lg);
+  box-shadow: var(--sb-shadow-md);
+  z-index: 20;
+  max-width: calc(100vw - 16px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .button {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+  }
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: var(--sb-radius-md);
+  border: none;
+  background: transparent;
+  color: var(--sb-text-primary);
+  transition: background var(--sb-transition-fast), color var(--sb-transition-fast);
+  position: relative;
+}
+
+.button:hover {
+  background: var(--sb-bg-hover);
+}
+
+.button[data-active='true'] {
+  background: var(--sb-accent);
+  color: var(--sb-text-on-accent);
+}
+
+.shortcutBadge {
+  position: absolute;
+  bottom: 2px;
+  right: 3px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--sb-text-secondary);
+  opacity: 0.7;
+}
+
+.button[data-active='true'] .shortcutBadge {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.divider {
+  width: 1px;
+  height: 24px;
+  flex-shrink: 0;
+  background: var(--sb-border);
+  margin: 0 4px;
+}
+
+.lockButton[data-active='true'] {
+  background: var(--sb-accent-tint);
+  color: var(--sb-accent);
+}

@@ -1,0 +1,217 @@
+import { create } from 'zustand'
+import type { ElementMap, SketchElement } from '../types/elements'
+import { HistoryManager } from '../engine/history/historyManager'
+
+interface SceneSnapshot {
+  elements: ElementMap
+  elementOrder: string[]
+}
+
+const cloneSnapshot = (s: SceneSnapshot): SceneSnapshot => structuredClone(s)
+
+const history = new HistoryManager<SceneSnapshot>(100)
+
+interface SceneState {
+  elements: ElementMap
+  elementOrder: string[]
+  selectedIds: string[]
+  editingTextId: string | null
+  version: number
+
+  getSelectedElements: () => SketchElement[]
+  getElement: (id: string) => SketchElement | undefined
+
+  addElement: (el: SketchElement) => void
+  addElements: (els: SketchElement[]) => void
+  updateElement: (id: string, patch: Partial<SketchElement>) => void
+  updateElements: (updates: Array<{ id: string; patch: Partial<SketchElement> }>) => void
+  removeElements: (ids: string[]) => void
+  replaceScene: (elements: ElementMap, elementOrder: string[]) => void
+
+  setSelectedIds: (ids: string[]) => void
+  toggleSelected: (id: string, additive: boolean) => void
+  clearSelection: () => void
+  setEditingTextId: (id: string | null) => void
+
+  bringToFront: (ids: string[]) => void
+  sendToBack: (ids: string[]) => void
+  bringForward: (ids: string[]) => void
+  sendBackward: (ids: string[]) => void
+
+  groupSelected: () => void
+  ungroupSelected: () => void
+
+  beginHistoryEntry: () => void
+  cancelHistoryEntry: () => void
+  undo: () => void
+  redo: () => void
+  canUndo: () => boolean
+  canRedo: () => boolean
+}
+
+const reorder = (order: string[], ids: string[], place: 'front' | 'back' | 'forward' | 'backward'): string[] => {
+  const idSet = new Set(ids)
+  const selected = order.filter((id) => idSet.has(id))
+  const rest = order.filter((id) => !idSet.has(id))
+
+  if (place === 'front') return [...rest, ...selected]
+  if (place === 'back') return [...selected, ...rest]
+
+  const next = [...order]
+  if (place === 'forward') {
+    for (let i = next.length - 2; i >= 0; i--) {
+      if (idSet.has(next[i]) && !idSet.has(next[i + 1])) {
+        ;[next[i], next[i + 1]] = [next[i + 1], next[i]]
+      }
+    }
+  } else {
+    for (let i = 1; i < next.length; i++) {
+      if (idSet.has(next[i]) && !idSet.has(next[i - 1])) {
+        ;[next[i], next[i - 1]] = [next[i - 1], next[i]]
+      }
+    }
+  }
+  return next
+}
+
+export const useSceneStore = create<SceneState>((set, get) => ({
+  elements: {},
+  elementOrder: [],
+  selectedIds: [],
+  editingTextId: null,
+  version: 0,
+
+  getSelectedElements: () => {
+    const { elements, selectedIds } = get()
+    return selectedIds.map((id) => elements[id]).filter((el): el is SketchElement => Boolean(el))
+  },
+  getElement: (id) => get().elements[id],
+
+  addElement: (el) =>
+    set((s) => ({
+      elements: { ...s.elements, [el.id]: el },
+      elementOrder: [...s.elementOrder, el.id],
+      version: s.version + 1,
+    })),
+
+  addElements: (els) =>
+    set((s) => {
+      const elements = { ...s.elements }
+      for (const el of els) elements[el.id] = el
+      return { elements, elementOrder: [...s.elementOrder, ...els.map((e) => e.id)], version: s.version + 1 }
+    }),
+
+  updateElement: (id, patch) =>
+    set((s) => {
+      const existing = s.elements[id]
+      if (!existing) return s
+      return {
+        elements: { ...s.elements, [id]: { ...existing, ...patch, version: existing.version + 1 } as SketchElement },
+        version: s.version + 1,
+      }
+    }),
+
+  updateElements: (updates) =>
+    set((s) => {
+      const elements = { ...s.elements }
+      for (const { id, patch } of updates) {
+        const existing = elements[id]
+        if (!existing) continue
+        elements[id] = { ...existing, ...patch, version: existing.version + 1 } as SketchElement
+      }
+      return { elements, version: s.version + 1 }
+    }),
+
+  removeElements: (ids) =>
+    set((s) => {
+      const idSet = new Set(ids)
+      const elements = { ...s.elements }
+      for (const id of ids) delete elements[id]
+      return {
+        elements,
+        elementOrder: s.elementOrder.filter((id) => !idSet.has(id)),
+        selectedIds: s.selectedIds.filter((id) => !idSet.has(id)),
+        version: s.version + 1,
+      }
+    }),
+
+  replaceScene: (elements, elementOrder) => {
+    history.clear()
+    set((s) => ({ elements, elementOrder, selectedIds: [], editingTextId: null, version: s.version + 1 }))
+  },
+
+  setSelectedIds: (ids) => set({ selectedIds: [...new Set(ids)] }),
+  toggleSelected: (id, additive) =>
+    set((s) => {
+      if (!additive) return { selectedIds: s.selectedIds.includes(id) ? s.selectedIds : [id] }
+      const has = s.selectedIds.includes(id)
+      return { selectedIds: has ? s.selectedIds.filter((x) => x !== id) : [...s.selectedIds, id] }
+    }),
+  clearSelection: () => set({ selectedIds: [] }),
+  setEditingTextId: (id) => set({ editingTextId: id }),
+
+  bringToFront: (ids) => set((s) => ({ elementOrder: reorder(s.elementOrder, ids, 'front'), version: s.version + 1 })),
+  sendToBack: (ids) => set((s) => ({ elementOrder: reorder(s.elementOrder, ids, 'back'), version: s.version + 1 })),
+  bringForward: (ids) =>
+    set((s) => ({ elementOrder: reorder(s.elementOrder, ids, 'forward'), version: s.version + 1 })),
+  sendBackward: (ids) =>
+    set((s) => ({ elementOrder: reorder(s.elementOrder, ids, 'backward'), version: s.version + 1 })),
+
+  groupSelected: () =>
+    set((s) => {
+      if (s.selectedIds.length < 2) return s
+      const groupId = crypto.randomUUID()
+      const elements = { ...s.elements }
+      for (const id of s.selectedIds) {
+        const el = elements[id]
+        if (el) elements[id] = { ...el, groupIds: [...el.groupIds, groupId], version: el.version + 1 }
+      }
+      return { elements, version: s.version + 1 }
+    }),
+
+  ungroupSelected: () =>
+    set((s) => {
+      const elements = { ...s.elements }
+      for (const id of s.selectedIds) {
+        const el = elements[id]
+        if (el && el.groupIds.length > 0) {
+          elements[id] = { ...el, groupIds: el.groupIds.slice(0, -1), version: el.version + 1 }
+        }
+      }
+      return { elements, version: s.version + 1 }
+    }),
+
+  beginHistoryEntry: () => {
+    const { elements, elementOrder } = get()
+    history.push(cloneSnapshot({ elements, elementOrder }))
+  },
+  cancelHistoryEntry: () => history.cancelLast(),
+
+  undo: () => {
+    const current = cloneSnapshot({ elements: get().elements, elementOrder: get().elementOrder })
+    const previous = history.undo(current)
+    if (previous) set((s) => ({ ...previous, selectedIds: [], version: s.version + 1 }))
+  },
+  redo: () => {
+    const current = cloneSnapshot({ elements: get().elements, elementOrder: get().elementOrder })
+    const next = history.redo(current)
+    if (next) set((s) => ({ ...next, selectedIds: [], version: s.version + 1 }))
+  },
+  canUndo: () => history.canUndo,
+  canRedo: () => history.canRedo,
+}))
+
+/** Expand a selection to include every element sharing a group with any already-selected element. */
+export const expandSelectionToGroups = (elements: ElementMap, ids: string[]): string[] => {
+  const groupIds = new Set<string>()
+  for (const id of ids) {
+    const el = elements[id]
+    if (el) for (const g of el.groupIds) groupIds.add(g)
+  }
+  if (groupIds.size === 0) return ids
+  const result = new Set(ids)
+  for (const el of Object.values(elements)) {
+    if (el.groupIds.some((g) => groupIds.has(g))) result.add(el.id)
+  }
+  return [...result]
+}

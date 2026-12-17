@@ -1,0 +1,153 @@
+import { useState } from 'react'
+import { useSceneStore } from '../../state/sceneStore'
+import { useUiStore } from '../../state/uiStore'
+import { exportToJson, exportToPng, exportToSvg, downloadBlob, parseSketchbinJson } from '../../persistence/exportImport'
+import { generateId } from '../../engine/elements/factory'
+import { DownloadIcon, MenuIcon, MoonIcon, RedoIcon, SunIcon, TrashIcon, UndoIcon, UploadIcon } from '../icons'
+import styles from './StatusBar.module.css'
+
+export const StatusBar = () => {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const elements = useSceneStore((s) => s.elements)
+  const elementOrder = useSceneStore((s) => s.elementOrder)
+  const selectedIds = useSceneStore((s) => s.selectedIds)
+  const undo = useSceneStore((s) => s.undo)
+  const redo = useSceneStore((s) => s.redo)
+  const canUndo = useSceneStore((s) => s.canUndo())
+  const canRedo = useSceneStore((s) => s.canRedo())
+  const replaceScene = useSceneStore((s) => s.replaceScene)
+  const theme = useUiStore((s) => s.theme)
+  const toggleTheme = useUiStore((s) => s.toggleTheme)
+  const isGridVisible = useUiStore((s) => s.isGridVisible)
+  const toggleGrid = useUiStore((s) => s.toggleGrid)
+  const setDialog = useUiStore((s) => s.setDialog)
+  const setStatusMessage = useUiStore((s) => s.setStatusMessage)
+
+  const closeMenu = () => setMenuOpen(false)
+
+  const handleExportJson = () => {
+    downloadBlob(exportToJson(elements, elementOrder), 'sketchbin-drawing.sketchbin.json')
+    closeMenu()
+  }
+
+  const handleExportPng = async () => {
+    try {
+      const blob = await exportToPng(elements, elementOrder, selectedIds, 'transparent')
+      downloadBlob(blob, 'sketchbin-drawing.png')
+    } catch {
+      setStatusMessage('PNG export failed.')
+    }
+    closeMenu()
+  }
+
+  const handleExportSvg = () => {
+    downloadBlob(exportToSvg(elements, elementOrder, 'transparent'), 'sketchbin-drawing.svg')
+    closeMenu()
+  }
+
+  const handleImport = () => {
+    closeMenu()
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = 'application/json,.json'
+    input.onchange = async () => {
+      const file = input.files?.[0]
+      if (!file) return
+      try {
+        const text = await file.text()
+        const imported = parseSketchbinJson(text)
+        const idMap = new Map(imported.map((el) => [el.id, generateId()]))
+        const remapped = imported.map((el) => ({ ...el, id: idMap.get(el.id)! }))
+        replaceScene(
+          Object.fromEntries(remapped.map((el) => [el.id, el])),
+          remapped.map((el) => el.id),
+        )
+        setStatusMessage(`Imported ${remapped.length} element${remapped.length === 1 ? '' : 's'}.`)
+      } catch (err) {
+        setStatusMessage(err instanceof Error ? err.message : 'Could not import this file.')
+      }
+    }
+    input.click()
+  }
+
+  return (
+    <>
+      {menuOpen && <div className={styles.backdrop} onClick={closeMenu} />}
+      <div className={styles.bottomLeft}>
+        <button type="button" className={styles.iconButton} title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={() => undo()}>
+          <UndoIcon />
+        </button>
+        <button type="button" className={styles.iconButton} title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={() => redo()}>
+          <RedoIcon />
+        </button>
+        <div className={styles.divider} />
+        <div style={{ position: 'relative' }}>
+          <button type="button" className={styles.iconButton} title="Menu" onClick={() => setMenuOpen((v) => !v)}>
+            <MenuIcon />
+          </button>
+          {menuOpen && (
+            <div className={styles.menuPanel}>
+              <button type="button" className={styles.menuItem} onClick={handleExportPng}>
+                <DownloadIcon /> Export as PNG
+              </button>
+              <button type="button" className={styles.menuItem} onClick={handleExportSvg}>
+                <DownloadIcon /> Export as SVG
+              </button>
+              <button type="button" className={styles.menuItem} onClick={handleExportJson}>
+                <DownloadIcon /> Save as Sketchbin file
+              </button>
+              <button type="button" className={styles.menuItem} onClick={handleImport}>
+                <UploadIcon /> Open Sketchbin file
+              </button>
+              <div className={styles.menuDivider} />
+              <button
+                type="button"
+                className={styles.menuItem}
+                onClick={() => {
+                  toggleTheme()
+                  closeMenu()
+                }}
+              >
+                {theme === 'light' ? <MoonIcon /> : <SunIcon />} {theme === 'light' ? 'Dark theme' : 'Light theme'}
+              </button>
+              <button type="button" className={styles.menuItem} onClick={toggleGrid}>
+                ⊞ {isGridVisible ? 'Hide grid' : 'Show grid'}
+              </button>
+              <button
+                type="button"
+                className={styles.menuItem}
+                onClick={() => {
+                  setDialog('shortcuts')
+                  closeMenu()
+                }}
+              >
+                ⌨ Keyboard shortcuts
+                <span className={styles.menuShortcut}>?</span>
+              </button>
+              <div className={styles.menuDivider} />
+              <button
+                type="button"
+                className={`${styles.menuItem} ${styles.danger}`}
+                onClick={() => {
+                  setDialog('clear-confirm')
+                  closeMenu()
+                }}
+              >
+                <TrashIcon /> Clear canvas
+              </button>
+              <div className={styles.menuDivider} />
+              <a
+                className={styles.menuItem}
+                href="https://ayazdoruck.site"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Made by <strong>@ayazdoruck</strong>
+              </a>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  )
+}

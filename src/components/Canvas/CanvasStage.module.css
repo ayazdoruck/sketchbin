@@ -1,0 +1,28 @@
+.stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.textEditor {
+  position: absolute;
+  background: transparent;
+  border: none;
+  outline: 1px dashed var(--sb-accent);
+  outline-offset: 2px;
+  resize: none;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: pre;
+  word-break: normal;
+}
