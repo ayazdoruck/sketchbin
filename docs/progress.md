@@ -166,3 +166,40 @@ are Not started)
   exported SVGs are still clean vector shapes regardless of an element's
   `roughness` — listed as follow-up work.
 - **Next action**: see Entry 8 for deployment.
+
+## Entry 8 — Attribution, GitHub, and Vercel deployment
+
+**Status**: Completed (GitHub) / **Blocked** (automated Vercel deployment —
+see below; a one-click manual step remains)
+
+- **Implemented**: a "Made by @ayazdoruck" credit linking to
+  `https://ayazdoruck.site` (`target="_blank"`, `rel="noopener noreferrer"`),
+  added in two places: a persistent top-right pill in `AppShell.tsx` and an
+  entry in the app menu in `StatusBar.tsx`. Initialized git, committed the
+  full project, created the public GitHub repository
+  `ayazdoruck/sketchbin` (via `gh repo create`, under the already-authenticated
+  `ayazdoruck` account), and pushed `main`.
+- **Tested**: `tsc -b` clean; verified in-browser that the credit link
+  renders correctly and its `href`/`target`/`rel` are exactly as intended.
+- **Problems encountered**: deploying to Vercel via the available Vercel MCP
+  tools failed consistently with `403 forbidden — You don't have permission
+  to create the project`, on every variant tried: linking the GitHub repo
+  (`create_git_project`), creating a bare project in the team scope
+  (`create_project` with `teamId`), and creating one in the default/personal
+  scope (same call without `teamId`). `list_projects`/`list_teams` succeeded
+  (read access is fine; e.g. 13 existing projects were visible under the
+  team), isolating the restriction specifically to project *creation* — most
+  likely a deliberate scope limitation on the Claude-Vercel integration grant
+  for this account, not a code or configuration issue in Sketchbin itself.
+  The CLI fallback the error suggested requires an interactive browser
+  OAuth login, which isn't possible in this non-interactive session, so it
+  was not attempted rather than left half-done.
+- **Remaining**: the GitHub repository is live and deploy-ready — Vercel's own
+  "Import Project" flow auto-detects Vite from `package.json`/
+  `vite.config.ts` with zero configuration needed. One manual step finishes
+  this: at vercel.com/new, import `ayazdoruck/sketchbin` and click Deploy (or
+  grant the Claude-Vercel integration project-creation permission and ask for
+  this step to be retried).
+- **Next action**: none from this session's side; the manual import step
+  above is the only remaining action, and is the user's to take (or to
+  re-delegate once broader Vercel permission is granted).
