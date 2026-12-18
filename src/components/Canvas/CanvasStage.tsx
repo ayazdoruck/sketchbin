@@ -3,6 +3,7 @@ import { useSceneStore } from '../../state/sceneStore'
 import { useUiStore } from '../../state/uiStore'
 import { ToolController, type Marquee } from '../../engine/tools/toolController'
 import { renderScene } from '../../engine/render/sceneRenderer'
+import type { SnapGuide } from '../../engine/geometry/snapping'
 import { screenToScene, zoomAtPoint } from '../../engine/geometry/viewport'
 import { setCanvasSize } from '../../state/canvasSize'
 import { loadFileBlob } from '../../persistence/db'
@@ -21,6 +22,7 @@ export const CanvasStage = () => {
   const containerRef = useRef<HTMLDivElement>(null)
   const controllerRef = useRef<ToolController>(new ToolController())
   const [marquee, setMarquee] = useState<Marquee | null>(null)
+  const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([])
   const imageCache = useMemo(() => new Map<string, HTMLImageElement>(), [])
   const [imageTick, setImageTick] = useState(0)
   const [isSpacePanning, setIsSpacePanning] = useState(false)
@@ -51,8 +53,14 @@ export const CanvasStage = () => {
     marqueeRef.current = marquee
   }, [marquee])
 
+  const snapGuidesRef = useRef<SnapGuide[]>([])
+  useEffect(() => {
+    snapGuidesRef.current = snapGuides
+  }, [snapGuides])
+
   useEffect(() => {
     controllerRef.current.onMarqueeChange = setMarquee
+    controllerRef.current.onSnapGuidesChange = setSnapGuides
   }, [])
 
   /**
@@ -76,6 +84,7 @@ export const CanvasStage = () => {
       isGridVisible: ui.isGridVisible,
       imageCache,
       marquee: marqueeRef.current,
+      snapGuides: snapGuidesRef.current,
       canvasBackgroundColor: scene.canvasBackgroundColor,
     })
   }, [imageCache])
@@ -106,7 +115,7 @@ export const CanvasStage = () => {
   // Main draw effect — re-render the canvas whenever anything visually relevant changes.
   useEffect(() => {
     draw()
-  }, [elements, elementOrder, selectedIds, viewport, theme, editingTextId, isGridVisible, marquee, imageTick, version, canvasBackgroundColor, draw])
+  }, [elements, elementOrder, selectedIds, viewport, theme, editingTextId, isGridVisible, marquee, snapGuides, imageTick, version, canvasBackgroundColor, draw])
 
   // Redraw on container resize.
   useEffect(() => {

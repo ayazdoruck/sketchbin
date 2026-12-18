@@ -69,7 +69,7 @@ mission specifically, starting from Priority 1.
 | Frame | Not started | |
 | Lock/unlock | Done | Properties panel + right-click menu; locked elements are skipped by click/marquee/select-all but still right-clickable (to unlock); Delete (button and keyboard) skips locked elements |
 | Cut | Done | Ctrl+X and right-click menu; copies then deletes (skipping locked elements) |
-| Alignment guides / snapping | Not started | Angle-snap (Shift, 15°) exists; snap-to-other-elements and snap-to-grid do not |
+| Alignment guides / snapping | Done (move only) | Smart guides while dragging a selection — snaps to other elements' edges/centers (9-point candidate set per element), draws dashed guide lines, always on, no setting to disable. Angle-snap (Shift, 15°) already existed. Resize-time snapping and snap-to-grid are not built — see `progress.md` Priority 4 entry |
 | Rulers | Done | Horizontal/vertical tick-marked bars, genuinely reserved screen space (not overlaid on the canvas, so they never steal pointer events) via a CSS grid layout; toggled from the app menu/command palette like the grid — see `progress.md` Priority 4 entry |
 | Coordinate readout | Done | Live cursor scene-position pill, bottom-right of the canvas |
 | Canvas background customization | Done | Preset swatches + custom color picker in the app menu; persisted/exported with the drawing; PNG/SVG export honor it (and a genuine pre-existing PNG-transparency bug was found and fixed in the process — see `technical-decisions.md` §13) |

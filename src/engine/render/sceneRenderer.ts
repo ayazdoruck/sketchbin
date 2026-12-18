@@ -4,6 +4,7 @@ import type { ElementMap, SketchElement } from '../../types/elements'
 import type { Viewport } from '../../state/uiStore'
 import { elementCenter, mergeBounds, rotatedElementBounds } from '../geometry/bounds'
 import { getHandlePositions } from '../geometry/hitTest'
+import type { SnapGuide } from '../geometry/snapping'
 import {
   drawDiamond,
   drawEllipse,
@@ -31,6 +32,8 @@ export interface RenderOptions {
   imageCache: Map<string, HTMLImageElement>
   /** In-progress rubber-band selection rectangle, in scene coordinates. */
   marquee: { x: number; y: number; width: number; height: number } | null
+  /** Alignment guide lines to draw while dragging a selection — see `engine/geometry/snapping.ts`. */
+  snapGuides: SnapGuide[]
   /**
    * `'transparent'` = use the theme's default canvas color (the live editing canvas always wants an
    * opaque, readable surface, so this is what `CanvasStage` passes). A literal CSS color paints
@@ -43,8 +46,8 @@ export interface RenderOptions {
 }
 
 const COLORS = {
-  light: { background: '#fbf8f3', grid: '#ece6da', selection: '#0f766e', handle: '#ffffff' },
-  dark: { background: '#1a1816', grid: '#2b2824', selection: '#5eead4', handle: '#242220' },
+  light: { background: '#fbf8f3', grid: '#ece6da', selection: '#0f766e', handle: '#ffffff', snapGuide: '#ff3d9a' },
+  dark: { background: '#1a1816', grid: '#2b2824', selection: '#5eead4', handle: '#242220', snapGuide: '#ff6fb5' },
 }
 
 const drawGrid = (ctx: CanvasRenderingContext2D, width: number, height: number, vp: Viewport, color: string) => {
@@ -204,6 +207,25 @@ export const renderScene = (canvas: HTMLCanvasElement, opts: RenderOptions) => {
     ctx.globalAlpha = 1
     ctx.lineWidth = 1 / opts.viewport.zoom
     ctx.strokeRect(opts.marquee.x, opts.marquee.y, opts.marquee.width, opts.marquee.height)
+    ctx.restore()
+  }
+
+  if (opts.snapGuides.length > 0) {
+    ctx.save()
+    ctx.strokeStyle = palette.snapGuide
+    ctx.lineWidth = 1 / opts.viewport.zoom
+    ctx.setLineDash([4 / opts.viewport.zoom, 3 / opts.viewport.zoom])
+    for (const guide of opts.snapGuides) {
+      ctx.beginPath()
+      if (guide.orientation === 'vertical') {
+        ctx.moveTo(guide.position, guide.start)
+        ctx.lineTo(guide.position, guide.end)
+      } else {
+        ctx.moveTo(guide.start, guide.position)
+        ctx.lineTo(guide.end, guide.position)
+      }
+      ctx.stroke()
+    }
     ctx.restore()
   }
 

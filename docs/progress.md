@@ -806,7 +806,7 @@ commands.ts`, `components/Dialogs/DialogHost.tsx`, `components/SaveStatus/
 SaveStatusIndicator.{tsx,module.css}`, `components/icons.tsx` (`UserIcon`),
 `debug/devTools.ts` (exposed `auth` store for manual QA).
 
-### 5. Next action
+### 5. Next action (superseded — see below)
 
 Password reset and a profile-editing UI are the smallest remaining gaps in
 what's already built; cloud image storage (the bucket/RLS already exist)
@@ -814,3 +814,83 @@ and a real multi-drawing dashboard are the larger pieces of unfinished
 Priority 3 scope. Otherwise, back to the remaining Priority 4 items
 (alignment/snap guides, templates, frame, reusable element library) or
 Priority 5 (collaboration) — whichever the user prefers next.
+
+## Priority 4 (continued) — Alignment/snap guides
+
+**Status**: Done for move; resize-time snapping and snap-to-grid
+deliberately not attempted (see §4) rather than built shallow.
+
+### 1. What was built
+
+Smart guides while dragging a selection (`engine/geometry/snapping.ts`):
+each candidate comparison uses the classic 9-point set per element (min/
+center/max on each axis — the same set Illustrator/Sketch/Figma use), so a
+dragged selection can snap to another element's left/center/right edge or
+top/center/bottom edge, whichever is closest within a 6-screen-pixel
+threshold (converted to scene units by dividing by zoom, the same pattern
+hit-test tolerance already uses elsewhere). Both axes resolve independently
+— a horizontal match doesn't block a vertical one in the same drag. Always
+on; there's no setting to disable it, matching how every reference
+implementation treats this (low-friction, only appears while actively
+dragging).
+
+Wired into `ToolController`'s existing `'move'` drag case: the tentative
+`dx`/`dy` from the raw pointer delta gets a correction added from
+`computeSnap`, and the matched guide lines are reported through a new
+`onSnapGuidesChange` callback — the same pattern `onMarqueeChange` already
+established for handing transient drag-only visuals from the controller up
+to React state. `CanvasStage.tsx` mirrors the existing `marquee`/
+`marqueeRef` dance for this (a ref synced from state, read inside the
+imperative `draw()` so the stable `draw` callback doesn't need to be
+recreated on every guide change) and `sceneRenderer.ts` draws them as
+dashed lines in a dedicated per-theme accent color, distinct from the
+selection color.
+
+### 2. Tested
+
+New unit tests (`engine/geometry/__tests__/snapping.test.ts`, 5 cases:
+edge-to-edge, center-to-center on both axes, no-match returns zero
+correction, closest-of-several-candidates wins, multiple elements sharing
+one winning position each produce their own guide line) — 61/61 total, up
+from 56. `tsc -b` and `npm run build` clean.
+
+Live browser verification, driven through the real `ToolController` (not
+just the geometry unit): drew two rectangles, selected the second and
+dragged it so its left edge approached the first's left edge — confirmed
+via the live store that it snapped to *exactly* x = 100 (not the raw
+unsnapped ~103), confirmed the dashed guide line rendered mid-drag and
+disappeared on release, confirmed `undo` reverts the whole move (snap
+included) as a single step, and confirmed a drag ending far from anything
+applies the raw, unsnapped delta with zero spurious correction. (Hit the
+project's own documented `pointerId: 1` synthetic-event gotcha firsthand
+while setting this test up — using other pointerIds made `setPointerCapture`
+throw and silently drop the drag; corrected and re-ran clean.)
+
+### 3. Files changed
+
+New: `engine/geometry/snapping.ts` (+ test). Modified: `engine/tools/
+toolController.ts` (snap correction in the `'move'` case,
+`onSnapGuidesChange`), `engine/render/sceneRenderer.ts` (`snapGuides` in
+`RenderOptions`, draw pass, per-theme `snapGuide` color),
+`persistence/exportImport.ts` (passes `snapGuides: []` to the now-required
+field), `components/Canvas/CanvasStage.tsx`.
+
+### 4. What was deliberately not attempted
+
+**Resize-time snapping**: dragging a resize handle doesn't snap to other
+elements' edges. Doing this well means snapping the box's *size* as well as
+position, which interacts with aspect-ratio-lock (Shift) and resize-from-
+center (Alt) in ways that need their own careful design — attempting it
+shallow risked a worse interaction than not having it, so it's left for a
+later pass with its own explicit testing budget.
+
+**Snap-to-grid**: the existing grid is purely visual; no snapping to its
+lines was added. Combining grid-snap and element-snap well (which should
+win when they disagree, whether they stack) is a small follow-up, not
+attempted here to keep this pass's scope to what was actually tested.
+
+### 5. Next action
+
+Remaining Priority 4 items: templates next, then frame and a reusable
+element library — the latter two are the most likely to stay deferred again
+if time runs short, communicated honestly rather than shipped shallow.

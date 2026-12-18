@@ -121,6 +121,7 @@ export const exportToPng = async (
     isGridVisible: false,
     imageCache,
     marquee: null,
+    snapGuides: [],
     canvasBackgroundColor: backgroundColor === 'transparent' ? null : backgroundColor,
   })
 

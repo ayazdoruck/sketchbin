@@ -17,6 +17,7 @@ import { normalizeRelativePoints, rotatedElementBounds, mergeBounds } from '../g
 import { findHandleAt, hitTestElement, hitTestElementFill, elementsIntersectRect, type ResizeHandle } from '../geometry/hitTest'
 import { rotatePoint } from '../geometry/vector'
 import { resizeBox, scalePoints, snapAngle, type ResizeBox } from '../elements/resize'
+import { computeSnap, snapThresholdScene, type SnapGuide } from '../geometry/snapping'
 import { HANDLE_SIZE, ROTATION_HANDLE_OFFSET } from '../render/sceneRenderer'
 
 /**
@@ -74,6 +75,7 @@ const CLICK_THRESHOLD = 3
 export class ToolController {
   private drag: DragState | null = null
   onMarqueeChange: ((m: Marquee | null) => void) | null = null
+  onSnapGuidesChange: ((guides: SnapGuide[]) => void) | null = null
 
   private topHitAt(point: Point, includeLocked = false): SketchElement | null {
     const { elements, elementOrder } = useSceneStore.getState()
@@ -241,9 +243,21 @@ export class ToolController {
         return
       }
       case 'move': {
-        const updates = [...this.drag.elementsStart.entries()].map(([id, s]) => ({ id, patch: { x: s.x + dx, y: s.y + dy } }))
+        const draggedIds = new Set(this.drag.elementsStart.keys())
+        const otherBounds = Object.values(scene.elements)
+          .filter((el) => !draggedIds.has(el.id))
+          .map((el) => rotatedElementBounds(el))
+        const draggedBounds = mergeBounds(
+          [...this.drag.elementsStart.values()].map((s) => ({ minX: s.x + dx, minY: s.y + dy, maxX: s.x + dx + s.width, maxY: s.y + dy + s.height })),
+        )
+        const snap =
+          otherBounds.length > 0 ? computeSnap(draggedBounds, otherBounds, snapThresholdScene(ui.viewport.zoom)) : { dx: 0, dy: 0, guides: [] }
+        const finalDx = dx + snap.dx
+        const finalDy = dy + snap.dy
+        const updates = [...this.drag.elementsStart.entries()].map(([id, s]) => ({ id, patch: { x: s.x + finalDx, y: s.y + finalDy } }))
         scene.updateElements(updates)
-        this.syncBoundArrows(new Set(this.drag.elementsStart.keys()))
+        this.syncBoundArrows(draggedIds)
+        this.onSnapGuidesChange?.(snap.guides)
         return
       }
       case 'resize': {
@@ -349,6 +363,7 @@ export class ToolController {
     const drag = this.drag
     this.drag = null
     this.onMarqueeChange?.(null)
+    this.onSnapGuidesChange?.([])
     if (!drag) return
 
     const historyModes: DragMode[] = ['move', 'resize', 'rotate', 'draw-shape', 'draw-line', 'draw-freehand', 'erase']

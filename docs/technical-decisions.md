@@ -341,3 +341,28 @@ detection instead of timestamp comparison, and two real StrictMode-related
 bugs found via live testing) lives in `cloud-sync.md` and
 `authentication.md` rather than duplicated here — both are referenced from
 `progress.md`'s Priority 3 entry.
+
+## 16. Alignment guides: move-only, always on, no grid interaction
+
+**Chosen**: smart guides (`engine/geometry/snapping.ts`) snap a dragged
+selection to other elements' edges/centers, always active with no setting
+to disable — consistent with every reference implementation (Figma,
+Sketch, Illustrator) treating this as low-friction-by-default rather than
+an opt-in preference, since it only ever engages while actively dragging
+and only within a small pixel threshold.
+
+**Scoped to move, not resize**: resizing already has its own modifier
+interactions (Shift for aspect lock, Alt for resize-from-center); snapping
+a box's size *and* position correctly during a resize while respecting
+those is a meaningfully different, harder problem than snapping a pure
+translation, and attempting both in one pass risked a shallow, half-correct
+resize-snap shipping alongside a solid move-snap. Move-snapping alone is
+still the higher-value half — resizing to align is a less common gesture
+than dragging to align. Full reasoning and what was tested in
+`progress.md`'s Priority 4 (alignment/snap guides) entry.
+
+**No snap-to-grid interaction**: the existing grid is purely visual (a
+drawn backdrop, see `rendering-engine.md`), and this pass didn't add
+snapping to its lines or decide how element-snap and grid-snap should
+interact if both existed — a reasonable small follow-up, not attempted here
+to keep this pass's scope to what was actually tested end to end.
