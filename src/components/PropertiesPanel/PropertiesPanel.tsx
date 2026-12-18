@@ -5,10 +5,12 @@ import { usePresence } from '../../hooks/usePresence'
 import type { StyleDefaults } from '../../engine/elements/factory'
 import { duplicateElement, MAX_POLYGON_SIDES, MIN_POLYGON_SIDES } from '../../engine/elements/factory'
 import { isShape, isLinear, type ArrowheadType, type FillStyle, type Roughness, type SketchElement, type StrokeStyle, type TextAlign } from '../../types/elements'
+import { saveSelectionToLibraryInteractive } from '../../persistence/library'
 import {
   BringForwardIcon,
   DuplicateIcon,
   GroupIcon,
+  LibraryIcon,
   LockIcon,
   SendBackwardIcon,
   TrashIcon,
@@ -452,6 +454,9 @@ export const PropertiesPanel = () => {
               )}
               <button type="button" className={styles.actionButton} title="Duplicate (Ctrl+D)" onClick={handleDuplicate}>
                 <DuplicateIcon />
+              </button>
+              <button type="button" className={styles.actionButton} title="Save to library" onClick={() => void saveSelectionToLibraryInteractive(selectedElements)}>
+                <LibraryIcon />
               </button>
               <button
                 type="button"

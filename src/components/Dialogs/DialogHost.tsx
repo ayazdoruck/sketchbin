@@ -6,6 +6,7 @@ import { applyPendingCloudRow, dismissPendingCloudRow } from '../../persistence/
 import { usePresence } from '../../hooks/usePresence'
 import { AuthDialogContent } from '../Auth/AuthDialogContent'
 import { TemplatesDialogContent } from '../Templates/TemplatesDialogContent'
+import { LibraryDialogContent } from '../Library/LibraryDialogContent'
 import { CloseIcon } from '../icons'
 import styles from './Dialog.module.css'
 
@@ -130,6 +131,12 @@ export const DialogHost = () => {
       {activeDialog === 'templates' && (
         <div className={styles.dialog} data-visible={isVisible} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Templates">
           <TemplatesDialogContent onClose={close} />
+        </div>
+      )}
+
+      {activeDialog === 'library' && (
+        <div className={styles.dialog} data-visible={isVisible} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Library">
+          <LibraryDialogContent onClose={close} />
         </div>
       )}
 

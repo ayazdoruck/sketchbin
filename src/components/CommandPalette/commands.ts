@@ -6,6 +6,7 @@ import { duplicateElement } from '../../engine/elements/factory'
 import { copyToClipboard, readClipboardElements } from '../../utils/clipboard'
 import { exportToJson, exportToPng, exportToSvg, downloadBlob } from '../../persistence/exportImport'
 import { openSketchbinFilePicker } from '../../persistence/importFlow'
+import { saveSelectionToLibraryInteractive } from '../../persistence/library'
 import { fitToScreen, resetZoomTo100, zoomByFactor } from '../../engine/viewportActions'
 
 export interface Command {
@@ -99,6 +100,13 @@ export const buildCommands = (): Command[] => {
         scene.addElements(copies)
         scene.setSelectedIds(copies.map((c) => c.id))
       },
+    })
+    commands.push({
+      id: 'save-to-library',
+      label: 'Save selection to library',
+      category: 'Edit',
+      keywords: 'reusable component',
+      run: () => void saveSelectionToLibraryInteractive(selectedElements),
     })
     if (!allLocked) {
       commands.push({
@@ -216,6 +224,13 @@ export const buildCommands = (): Command[] => {
       category: 'File',
       keywords: 'insert starter flowchart mind map kanban',
       run: () => ui.setDialog('templates'),
+    },
+    {
+      id: 'library',
+      label: 'Library',
+      category: 'File',
+      keywords: 'reusable component insert',
+      run: () => ui.setDialog('library'),
     },
     {
       id: 'import-json',

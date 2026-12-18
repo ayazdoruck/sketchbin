@@ -56,7 +56,7 @@ interface UiState {
   isGridVisible: boolean
   isRulersVisible: boolean
   contextMenu: { x: number; y: number } | null
-  dialog: 'shortcuts' | 'clear-confirm' | 'auth' | 'cloud-conflict' | 'templates' | null
+  dialog: 'shortcuts' | 'clear-confirm' | 'auth' | 'cloud-conflict' | 'templates' | 'library' | null
   commandPaletteOpen: boolean
   statusMessage: string | null
   saveStatus: SaveStatus

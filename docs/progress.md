@@ -1076,10 +1076,97 @@ scoped out rather than half-implemented.
 **Clipping**: a frame never visually clips its members to its own bounds —
 pure organizational grouping only, no overflow behavior.
 
-### 5. Next action
+### 5. Next action (superseded — see below)
 
 Reusable element library is the last remaining Priority 4 item, and the
 most likely to need its own scope-narrowing decision up front (same as
 Frame did) rather than be built shallow. Otherwise, Priority 5
 (collaboration) or further Priority 3 gaps (password reset, cloud image
 storage) — whichever the user prefers next.
+
+## Priority 4 (continued) — Reusable element library
+
+**Status**: Done. This was the last item in Priority 4's original list —
+see `feature-inventory.md` for the complete, now all-"Done" Priority 4
+table.
+
+### 1. What was built
+
+A selection can be saved as a named, reusable item via a new "Save to
+library" action (properties panel Actions row, and a command-palette entry,
+both calling the same shared `persistence/library.ts#saveSelectionToLibraryInteractive`
+so the logic exists in exactly one place) — positions are normalized
+relative to the selection's own top-left corner before saving, the same
+convention `engine/templates/templates.ts` already established for its
+builders. Persisted in a new IndexedDB object store (`db.ts`, version
+bumped 1→2; the existing scenes/files stores are untouched by the upgrade).
+
+A "Library" dialog (menu + command palette) lists every saved item with its
+name and element count; clicking one inserts it — additively, centered on
+the current viewport, fresh ids, selected afterward — exactly mirroring how
+`insertTemplate` behaves, since a library item *is*, structurally, a
+user-authored template. A per-item delete button removes it from IndexedDB
+and the list immediately. Deliberately **not** wiped by "Clear canvas" —
+a saved component library is a personal collection meant to outlive any one
+drawing, same reasoning as why clearing the canvas doesn't touch local
+autosave's save status either.
+
+Naming uses a plain `window.prompt`, not a custom modal — a one-off text
+input didn't justify a whole new dialog component when the Library dialog
+itself already covers viewing/inserting/deleting.
+
+### 2. Tested
+
+No new automated unit tests — `saveSelectionToLibrary`/`insertLibraryItem`
+are thin glue over IndexedDB and the existing scene/viewport stores (the
+same category as `cloudSync.ts`'s push/pull, which also wasn't unit-tested),
+verified live instead, which is what would actually catch a wiring mistake
+in code like this. `tsc -b` and `npm run build` clean; existing 65/65 suite
+unaffected.
+
+Live browser verification, driven through the real persistence functions
+(exposed on the dev-only `window.__sketchbinDev` hook, same pattern already
+used for the scene/ui/auth stores — see `debug/devTools.ts`): drew a
+rectangle and an ellipse, selected both, saved them as "Two Shapes" —
+confirmed via a direct IndexedDB read that positions were normalized
+relative to their own bounding box, not left in absolute canvas
+coordinates. Cleared the canvas, inserted the saved item back, confirmed it
+reappeared with fresh element ids (not the originals), centered on the
+viewport, with the original relative spacing between the two shapes
+preserved, and both selected. Opened the Library dialog through the actual
+UI (app menu), confirmed the saved item listed correctly with its element
+count, confirmed clicking it closes the dialog and inserts a second copy
+(ids distinct from the first insert's), confirmed the delete button removes
+it and the dialog falls back to its empty state. No console errors.
+
+### 3. Files changed
+
+New: `persistence/library.ts`, `components/Library/
+{LibraryDialogContent.tsx,Library.module.css}`. Modified: `persistence/db.ts`
+(`LIBRARY_STORE`, `DB_VERSION` 1→2, CRUD functions), `state/uiStore.ts`
+(`'library'` dialog type), `components/Dialogs/DialogHost.tsx`,
+`components/StatusBar/StatusBar.tsx`, `components/CommandPalette/
+commands.ts`, `components/PropertiesPanel/PropertiesPanel.tsx` (Save to
+library action), `components/icons.tsx` (`LibraryIcon`), `debug/devTools.ts`
+(exposed `library` functions for manual QA, same pattern as the stores).
+
+### 4. What was deliberately not attempted
+
+**Arrow bindings and text-container links are not remapped** when a library
+item is inserted — only element `id` and `frameId` are. A saved group
+containing a bound arrow will insert with that binding silently dropped
+(the arrow keeps its shape but is no longer glued to anything) rather than
+risk a stale reference pointing at a nonexistent element. Properly
+preserving every reference type a saved group could contain is a larger,
+separate problem than this pass's scope.
+
+**No thumbnail previews** in the Library dialog, matching the same decision
+already made for Templates — text-only (name + element count) is honest for
+this pass rather than a half-built offscreen-render preview system.
+
+### 5. Next action
+
+All of Priority 4's originally-listed items are now built. Remaining open
+work: Priority 5 (collaboration), or the Priority 3 gaps already on record
+(password reset, profile editing, cloud image storage, a real multi-drawing
+dashboard) — whichever the user prefers next.

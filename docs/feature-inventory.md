@@ -74,7 +74,7 @@ mission specifically, starting from Priority 1.
 | Coordinate readout | Done | Live cursor scene-position pill, bottom-right of the canvas |
 | Canvas background customization | Done | Preset swatches + custom color picker in the app menu; persisted/exported with the drawing; PNG/SVG export honor it (and a genuine pre-existing PNG-transparency bug was found and fixed in the process — see `technical-decisions.md` §13) |
 | Templates | Done | 3 starters (Flowchart, Mind map, Kanban board), inserted additively (never replaces the canvas) and centered on whatever's currently visible — see `progress.md` Priority 4 entry |
-| Reusable element library | Not started | |
+| Reusable element library | Done | Save any selection as a named, reusable item (IndexedDB-persisted, independent of the current drawing); insert additively, centered on the viewport, with fresh ids. Arrow bindings/text-container links are not remapped on reuse — see `progress.md` Priority 4 entry |
 | Command palette | Done | `Ctrl+K`, fuzzy-filtered across Tool/Edit/View/File/Help categories, selection-aware (Copy/Cut/Duplicate/Delete/Lock/Group/layering only appear when applicable, mirroring the right-click menu), local keyboard navigation — see `progress.md` Priority 4 entry |
 
 ## Priority 5 — Collaboration

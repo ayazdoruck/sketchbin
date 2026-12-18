@@ -1,7 +1,11 @@
 const DB_NAME = 'sketchbin-db'
-const DB_VERSION = 1
+// Bumped for the library store below — IndexedDB's `onupgradeneeded` only runs the *new* branch for
+// an existing database, so adding the store this way never touches the already-persisted
+// scenes/files data.
+const DB_VERSION = 2
 const SCENES_STORE = 'scenes'
 const FILES_STORE = 'files'
+const LIBRARY_STORE = 'library'
 export const CURRENT_SCENE_ID = 'current'
 
 let dbPromise: Promise<IDBDatabase> | null = null
@@ -14,6 +18,7 @@ export const openDatabase = (): Promise<IDBDatabase> => {
       const db = request.result
       if (!db.objectStoreNames.contains(SCENES_STORE)) db.createObjectStore(SCENES_STORE, { keyPath: 'id' })
       if (!db.objectStoreNames.contains(FILES_STORE)) db.createObjectStore(FILES_STORE, { keyPath: 'id' })
+      if (!db.objectStoreNames.contains(LIBRARY_STORE)) db.createObjectStore(LIBRARY_STORE, { keyPath: 'id' })
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
@@ -75,6 +80,49 @@ export const loadFileBlob = async (id: string): Promise<{ blob: Blob; mimeType: 
   })
 }
 
+export interface LibraryItem {
+  id: string
+  name: string
+  /** Element positions are stored relative to the saved selection's own top-left corner (0, 0) —
+   * the same convention `engine/templates/templates.ts` uses — so inserting later can offset them
+   * to wherever makes sense (current viewport center) regardless of where they originally lived. */
+  elements: Record<string, unknown>[]
+  elementOrder: string[]
+  createdAt: number
+}
+
+export const saveLibraryItem = async (item: Omit<LibraryItem, 'createdAt'>): Promise<void> => {
+  const db = await openDatabase()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(LIBRARY_STORE, 'readwrite')
+    tx.objectStore(LIBRARY_STORE).put({ ...item, createdAt: Date.now() })
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
+}
+
+export const loadLibraryItems = async (): Promise<LibraryItem[]> => {
+  const db = await openDatabase()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(LIBRARY_STORE, 'readonly')
+    const req = tx.objectStore(LIBRARY_STORE).getAll()
+    req.onsuccess = () => resolve((req.result as LibraryItem[]).sort((a, b) => b.createdAt - a.createdAt))
+    req.onerror = () => reject(req.error)
+  })
+}
+
+export const deleteLibraryItem = async (id: string): Promise<void> => {
+  const db = await openDatabase()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(LIBRARY_STORE, 'readwrite')
+    tx.objectStore(LIBRARY_STORE).delete(id)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
+}
+
+/** Deliberately not included in `clearDatabase`'s wipe — a saved component library is a personal
+ * collection meant to outlive any one drawing, the same reason "Clear canvas" doesn't ask about it. */
 export const clearDatabase = async (): Promise<void> => {
   const db = await openDatabase()
   await Promise.all(

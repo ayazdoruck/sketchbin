@@ -279,6 +279,13 @@ export const TemplatesIcon = () => (
   </svg>
 )
 
+export const LibraryIcon = () => (
+  <svg {...base}>
+    <rect x="3" y="4" width="7" height="16" rx="1" />
+    <rect x="14" y="4" width="7" height="16" rx="1" />
+  </svg>
+)
+
 export const SearchIcon = () => (
   <svg {...base} width={16} height={16}>
     <circle cx="11" cy="11" r="7" />
