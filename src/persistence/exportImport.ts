@@ -144,6 +144,8 @@ const svgForElement = (el: SketchElement): string => {
   switch (el.type) {
     case 'rectangle':
       return `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${Math.min(el.width, el.height) * el.roundness}" ${common}${transform} />`
+    case 'frame':
+      return `<g${transform}><rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" fill="none" stroke="${el.strokeColor}" stroke-width="${el.strokeWidth}" opacity="${opacity}" /><text x="${el.x}" y="${el.y - 6}" font-size="14" font-family="Inter, system-ui, sans-serif" fill="${el.strokeColor}" opacity="${opacity}">${escapeXml(el.name)}</text></g>`
     case 'ellipse':
       return `<ellipse cx="${el.x + el.width / 2}" cy="${el.y + el.height / 2}" rx="${el.width / 2}" ry="${el.height / 2}" ${common}${transform} />`
     case 'diamond': {

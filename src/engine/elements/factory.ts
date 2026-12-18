@@ -5,6 +5,7 @@ import type {
   EllipseElement,
   DiamondElement,
   FillStyle,
+  FrameElement,
   ImageElement,
   LinearElement,
   Point,
@@ -76,6 +77,7 @@ const base = (type: SketchElement['type'], x: number, y: number, style: StyleDef
   groupIds: [],
   version: 1,
   locked: false,
+  frameId: null,
 })
 
 export const createRectangle = (x: number, y: number, style: StyleDefaults): RectangleElement => ({
@@ -107,6 +109,13 @@ export const createPolygon = (x: number, y: number, style: StyleDefaults, sides:
   ...base('polygon', x, y, style),
   type: 'polygon',
   sides: Math.min(MAX_POLYGON_SIDES, Math.max(MIN_POLYGON_SIDES, Math.round(sides))),
+})
+
+export const createFrame = (x: number, y: number, style: StyleDefaults, name: string): FrameElement => ({
+  ...base('frame', x, y, style),
+  type: 'frame',
+  name,
+  backgroundColor: 'transparent',
 })
 
 export const createStar = (x: number, y: number, style: StyleDefaults): StarElement => ({

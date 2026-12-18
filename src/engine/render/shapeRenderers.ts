@@ -3,6 +3,7 @@ import type {
   DiamondElement,
   DrawElement,
   EllipseElement,
+  FrameElement,
   ImageElement,
   LinearElement,
   Point,
@@ -132,6 +133,23 @@ export const drawStar = (ctx: CanvasRenderingContext2D, el: StarElement, rc: Rou
 
 export const drawPolygon = (ctx: CanvasRenderingContext2D, el: PolygonElement, rc: RoughCanvas) => {
   drawPolygonShape(ctx, el, rc, polygonPoints(el, el.sides))
+}
+
+/** Frames render as a plain crisp outline (never the hand-drawn RoughJS pass other shapes get —
+ * they're an organizing container, not drawing content) with their name above the top-left corner,
+ * matching the Figma/Excalidraw convention for frame name tags. */
+export const drawFrameElement = (ctx: CanvasRenderingContext2D, el: FrameElement) => {
+  withElementTransform(ctx, el, () => {
+    applyStrokeStyle(ctx, el)
+    ctx.strokeRect(el.x, el.y, el.width, el.height)
+
+    const fontSize = 14
+    ctx.font = `${fontSize}px Inter, system-ui, sans-serif`
+    ctx.textBaseline = 'alphabetic'
+    ctx.textAlign = 'left'
+    ctx.fillStyle = el.strokeColor
+    ctx.fillText(el.name, el.x, el.y - 6)
+  })
 }
 
 export const drawEllipse = (ctx: CanvasRenderingContext2D, el: EllipseElement, rc: RoughCanvas) => {

@@ -15,6 +15,7 @@ export type ElementType =
   | 'triangle'
   | 'star'
   | 'polygon'
+  | 'frame'
   | 'line'
   | 'arrow'
   | 'draw'
@@ -55,6 +56,11 @@ export interface BaseElement {
   /** Monotonically increasing version, bumped on every mutation. Used to short-circuit redraws. */
   version: number
   locked: boolean
+  /** The frame (see `FrameElement`) this element is a member of, or `null`. Membership is only
+   * ever assigned at frame-creation time (existing elements fully inside the new frame's bounds) —
+   * there is no continuous "drag an element in/out of a frame to join/leave it" behavior in this
+   * version; see technical-decisions.md. */
+  frameId: string | null
 }
 
 export interface RectangleElement extends BaseElement {
@@ -87,6 +93,14 @@ export interface StarElement extends BaseElement {
 export interface PolygonElement extends BaseElement {
   type: 'polygon'
   sides: number
+}
+
+/** A visual grouping container — a thin outline with a name label above its top-left corner, no
+ * fill. Elements become its children by being fully inside its bounds at the moment the frame is
+ * drawn (see `frameId` on `BaseElement`); moving the frame moves its children with it. */
+export interface FrameElement extends BaseElement {
+  type: 'frame'
+  name: string
 }
 
 export interface PointBinding {
@@ -136,6 +150,7 @@ export type SketchElement =
   | TriangleElement
   | StarElement
   | PolygonElement
+  | FrameElement
   | LinearElement
   | DrawElement
   | TextElement

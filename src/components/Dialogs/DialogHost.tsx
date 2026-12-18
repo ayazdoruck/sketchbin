@@ -18,6 +18,7 @@ const SHORTCUTS: Array<{ label: string; keys: string }> = [
   { label: 'Ellipse', keys: 'O' },
   { label: 'Star', keys: 'S' },
   { label: 'Polygon', keys: 'Y' },
+  { label: 'Frame', keys: 'F' },
   { label: 'Sticky note', keys: 'N' },
   { label: 'Arrow', keys: 'A' },
   { label: 'Line', keys: 'L' },

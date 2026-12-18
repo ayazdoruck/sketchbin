@@ -958,10 +958,128 @@ Modified: `state/uiStore.ts` (`'templates'` dialog type),
 `components/CommandPalette/commands.ts`, `components/icons.tsx`
 (`TemplatesIcon`).
 
-### 5. Next action
+### 5. Next action (superseded — see below)
 
 Frame and a reusable element library are the remaining Priority 4 items —
 both are the most complex of what's left and the most likely to stay
 deferred again if time runs short, communicated honestly rather than shipped
 shallow. Otherwise, Priority 5 (collaboration) or further Priority 3 gaps
 (password reset, cloud image storage) — whichever the user prefers next.
+
+## Priority 4 (continued) — Frame
+
+**Status**: Done for the core (grouping, naming, move-together, safe
+deletion). Dynamic re-parenting, nested frames, resize-time re-evaluation,
+and content clipping are explicitly not attempted — see §4.
+
+### 1. What was built
+
+A new `frame` element type (`FrameElement`, adds `name: string`) plus a new
+`frameId: string | null` field on every `BaseElement` (default `null`).
+Drawn with the Frame tool (`F`) exactly like a rectangle; on completion,
+every existing element fully inside its final bounds gets `frameId` set to
+the new frame's id (`ToolController#captureFrameChildren`) — membership is
+assigned once, at creation time, not continuously recalculated afterward.
+
+**Move-together**: selecting a frame (clicking its outline or any empty
+space inside its bounds not covered by a member) and dragging it moves every
+member along with it, while `selectedIds` holds only the frame itself — the
+member elements never get their own selection outline, matching how Figma/
+Excalidraw frames behave. Implemented by expanding the *drag bookkeeping*
+map (`elementsStart`) with the frame's members in `startSelectionDrag`, via
+a new `frameChildrenIds` helper in `sceneStore.ts` — deliberately not
+expanding `scene.selectedIds` itself, which is what keeps the properties
+panel and selection outline showing just the frame.
+
+**Deleting a frame** removes only the frame; its former members' `frameId`
+is cleared back to `null` rather than deleting them too — the least
+surprising behavior, consistent with how ungrouping never deletes anything.
+
+**Rendering and hit-testing both treat frames as "always behind everything
+else,"** independent of their position in `elementOrder`: `sceneRenderer.ts`
+draws all frames in a first pass, then every non-frame element on top in a
+second pass; `ToolController#topHitAt` mirrors this by checking non-frame
+elements first and only falling back to frames, so a click on a member
+always resolves to the member even if the frame happens to be later in
+`elementOrder` (which it usually is, since members are typically drawn
+*before* the frame that gets wrapped around them).
+
+A frame's own properties-panel entry gets a "Name" field (free text,
+renames live, including the label drawn on the canvas) — the one
+frame-specific control; everything else (stroke color/width/style/
+roughness) reuses the existing generic controls, since `hasStroke`'s
+condition already covers frames and `supportsBackground` already excludes
+them (frames were deliberately left out of `isShape`).
+
+### 2. Tested
+
+New tests in the existing `engine/tools/__tests__/toolController.test.ts`
+(4 cases, driven through the real `ToolController` with the same
+pointerDown/Move/Up pattern the file's existing rectangle-drawing tests
+use, not synthetic DOM events): an element fully inside a newly-drawn frame
+gets `frameId` set; one outside does not; clicking a frame's empty interior
+and dragging it moves both the frame and its member by the same delta while
+`selectedIds` holds only the frame; deleting a frame un-parents its member
+instead of deleting it. 65/65 total, up from 61. `tsc -b` and `npm run
+build` clean.
+
+Live browser verification (real pointer events through the actual DOM, not
+just the unit tests above): drew a rectangle then a frame around it,
+confirmed `frameId` assignment and the "Frame 1" name label rendering
+correctly above the frame with the member drawn on top of it (not hidden
+behind); selected the frame by clicking its empty interior and dragged it,
+confirmed the member moved by the identical delta and only the frame shows
+selection handles; renamed it via the properties panel's Name field and
+watched the canvas label update live; confirmed `undo` reverts a rename in
+one step; deleted the frame and confirmed the member survives with
+`frameId` cleared; right-clicked a frame's empty interior and confirmed the
+context menu opens against the frame (not nothing) with the normal
+copy/cut/layer/lock/delete options. No console errors at any point.
+
+### 3. Files changed
+
+Modified: `types/elements.ts` (`FrameElement`, `frameId`),
+`engine/elements/factory.ts` (`createFrame`, `frameId: null` default),
+`engine/tools/toolController.ts` (frame creation dispatch,
+`captureFrameChildren`, frame-aware `topHitAt`, move-drag expansion,
+`nextFrameName`) (+ test), `state/sceneStore.ts` (`frameChildrenIds`,
+un-parenting in `removeElements`), `state/uiStore.ts` (`'frame'` tool type),
+`engine/geometry/hitTest.ts` (frame case), `engine/render/
+{shapeRenderers,sceneRenderer}.ts` (`drawFrameElement`, behind-everything
+render pass), `persistence/exportImport.ts` (SVG export), `components/
+Toolbar/Toolbar.tsx`, `components/PropertiesPanel/
+PropertiesPanel.{tsx,module.css}` (Name field), `components/CommandPalette/
+commands.ts`, `components/Dialogs/DialogHost.tsx`, `components/icons.tsx`
+(`FrameIcon`), `hooks/useKeyboardShortcuts.ts`.
+
+### 4. What was deliberately not attempted
+
+**Dynamic re-parenting**: dragging an element into an existing frame later
+doesn't make it a member, and dragging a member out doesn't release it.
+Membership is decided once, at the frame's creation. Doing this well needs
+continuous containment checks during every move (not just frame moves),
+careful handling when a frame and a non-member are both being dragged at
+once, and a decision about partial overlap — real design work that would
+have made this an even larger, riskier change; left for a later pass with
+its own explicit testing budget rather than attempted shallow.
+
+**Nested frames**: a frame can't be a member of another frame in any
+special way (nothing prevents it structurally, since `frameId` exists on
+every `BaseElement` including frames, but no UI or move/hit-test logic
+accounts for it).
+
+**Resize**: resizing a frame doesn't re-evaluate membership, so shrinking a
+frame below a member's bounds leaves that member still parented (just no
+longer visually contained) — one more reason dynamic re-evaluation was
+scoped out rather than half-implemented.
+
+**Clipping**: a frame never visually clips its members to its own bounds —
+pure organizational grouping only, no overflow behavior.
+
+### 5. Next action
+
+Reusable element library is the last remaining Priority 4 item, and the
+most likely to need its own scope-narrowing decision up front (same as
+Frame did) rather than be built shallow. Otherwise, Priority 5
+(collaboration) or further Priority 3 gaps (password reset, cloud image
+storage) — whichever the user prefers next.

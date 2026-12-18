@@ -366,3 +366,41 @@ drawn backdrop, see `rendering-engine.md`), and this pass didn't add
 snapping to its lines or decide how element-snap and grid-snap should
 interact if both existed — a reasonable small follow-up, not attempted here
 to keep this pass's scope to what was actually tested end to end.
+
+## 17. Frame membership: explicit `frameId`, assigned once, not continuous
+
+**Chosen**: an explicit `frameId: string | null` field on every element
+(not just shapes — on `BaseElement`, so even a frame could technically hold
+another frame's id, though nothing uses that), assigned once when a frame
+is drawn around existing elements, rather than two tempting alternatives:
+
+- **Computed-by-position membership** (no stored field at all — an element
+  "belongs" to whichever frame currently contains its bounds, recomputed on
+  every query) avoids a schema field, but makes "move the frame, drag its
+  members along" expensive and fragile: you'd need to recompute membership
+  *before* a move starts (based on positions that are about to change) and
+  there's no stable notion of membership to show in a properties panel or
+  rely on elsewhere. Early Excalidraw actually worked this way before
+  moving to explicit ids for exactly these reasons.
+- **Continuous re-evaluation** (checking containment after every drag, for
+  every element, not just at frame-creation time) is the more "magical,"
+  more expected feel long-term, but is a meaningfully larger problem: it
+  needs to handle a frame and a non-member both being dragged at once,
+  partial-overlap ambiguity, and interacts with groups and multi-select in
+  ways that need their own design pass. Attempting it alongside the rest of
+  Frame's core risked shipping a half-working version of the fanciest part
+  while shortchanging the solid, well-tested core. Deliberately deferred —
+  see `progress.md`'s Frame entry §4 for the full list of what that means
+  is and isn't possible right now (dragging a member out of a frame later
+  doesn't release it, for instance).
+
+**Frames always render and hit-test behind everything else**, independent
+of `elementOrder` — they're a container, not drawing content, and a member
+rendered "under" its own frame would look broken. This needed `sceneRenderer
+.ts` to do two passes (frames first, then everything else) and `ToolController
+#topHitAt` to check non-frame elements before ever falling back to a frame,
+rather than just adding a `case 'frame'` to the existing single top-to-
+bottom `elementOrder` loop both already had — the single-loop version would
+have made a member unclickable whenever its wrapping frame happened to sit
+later in `elementOrder` than the member itself (the common case, since a
+frame is usually drawn *around* elements that already existed).

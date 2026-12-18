@@ -10,6 +10,7 @@ export type ToolType =
   | 'triangle'
   | 'star'
   | 'polygon'
+  | 'frame'
   | 'sticky-note'
   | 'line'
   | 'arrow'

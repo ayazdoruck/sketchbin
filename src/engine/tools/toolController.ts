@@ -1,10 +1,11 @@
-import type { Point, SketchElement } from '../../types/elements'
-import { useSceneStore, expandSelectionToGroups } from '../../state/sceneStore'
+import type { ElementMap, Point, SketchElement } from '../../types/elements'
+import { useSceneStore, expandSelectionToGroups, frameChildrenIds } from '../../state/sceneStore'
 import { useUiStore, type ToolType } from '../../state/uiStore'
 import {
   createDiamond,
   createDraw,
   createEllipse,
+  createFrame,
   createLinear,
   createPolygon,
   createRectangle,
@@ -31,6 +32,11 @@ import { HANDLE_SIZE, ROTATION_HANDLE_OFFSET } from '../render/sceneRenderer'
 const handleHitRadius = (zoom: number): number => (HANDLE_SIZE / 2 + 4) / zoom
 const handleRotationOffset = (zoom: number): number => ROTATION_HANDLE_OFFSET / zoom
 import { computeBoundArrowUpdates, createBindingForPoint, findBindableShapeAt } from '../elements/bindings'
+
+const nextFrameName = (elements: ElementMap): string => {
+  const frameCount = Object.values(elements).filter((el) => el.type === 'frame').length
+  return `Frame ${frameCount + 1}`
+}
 
 export interface PointerInfo {
   scenePoint: Point
@@ -77,11 +83,19 @@ export class ToolController {
   onMarqueeChange: ((m: Marquee | null) => void) | null = null
   onSnapGuidesChange: ((guides: SnapGuide[]) => void) | null = null
 
+  /** Frames render behind everything (see `sceneRenderer.ts`) regardless of their position in
+   * `elementOrder`, so hit-testing mirrors that: a click only resolves to a frame if nothing else —
+   * namely one of its members — was hit first. This is what makes "click empty space inside a frame
+   * to select the frame, click a member to select the member" work regardless of insertion order. */
   private topHitAt(point: Point, includeLocked = false): SketchElement | null {
     const { elements, elementOrder } = useSceneStore.getState()
     for (let i = elementOrder.length - 1; i >= 0; i--) {
       const el = elements[elementOrder[i]]
-      if (el && hitTestElementFill(point, el, includeLocked)) return el
+      if (el && el.type !== 'frame' && hitTestElementFill(point, el, includeLocked)) return el
+    }
+    for (let i = elementOrder.length - 1; i >= 0; i--) {
+      const el = elements[elementOrder[i]]
+      if (el && el.type === 'frame' && hitTestElementFill(point, el, includeLocked)) return el
     }
     return null
   }
@@ -135,6 +149,7 @@ export class ToolController {
     else if (tool === 'triangle') el = createTriangle(info.scenePoint.x, info.scenePoint.y, ui.style)
     else if (tool === 'star') el = createStar(info.scenePoint.x, info.scenePoint.y, ui.style)
     else if (tool === 'polygon') el = createPolygon(info.scenePoint.x, info.scenePoint.y, ui.style, ui.polygonSides)
+    else if (tool === 'frame') el = createFrame(info.scenePoint.x, info.scenePoint.y, ui.style, nextFrameName(scene.elements))
     else if (tool === 'sticky-note') el = createStickyNote(info.scenePoint.x, info.scenePoint.y)
     else if (tool === 'line') el = createLinear('line', info.scenePoint.x, info.scenePoint.y, ui.style)
     else if (tool === 'arrow') el = createLinear('arrow', info.scenePoint.x, info.scenePoint.y, ui.style)
@@ -199,8 +214,11 @@ export class ToolController {
       scene.setSelectedIds(expandSelectionToGroups(scene.elements, nextSelection))
 
       scene.beginHistoryEntry()
+      const currentSelection = useSceneStore.getState().selectedIds
+      const selectedFrameIds = currentSelection.filter((id) => scene.elements[id]?.type === 'frame')
+      const idsToCapture = new Set([...currentSelection, ...frameChildrenIds(scene.elements, selectedFrameIds)])
       const startsMap = new Map<string, ElementStart>()
-      for (const id of useSceneStore.getState().selectedIds) {
+      for (const id of idsToCapture) {
         const el = scene.elements[id]
         if (el) startsMap.set(id, { x: el.x, y: el.y, width: el.width, height: el.height, angle: el.angle, points: 'points' in el ? [...el.points] : undefined })
       }
@@ -386,6 +404,7 @@ export class ToolController {
     }
 
     if (drag.mode === 'draw-line') this.bindLinearEndpoints(drag.draftId!)
+    if (drag.mode === 'draw-shape') this.captureFrameChildren(drag.draftId!)
 
     if (drag.mode === 'draw-shape' || drag.mode === 'draw-line' || drag.mode === 'draw-freehand') {
       if (!ui.toolLocked) ui.setActiveTool('selection')
@@ -409,6 +428,26 @@ export class ToolController {
     if (startShape) (patch as { startBinding?: unknown }).startBinding = createBindingForPoint(startShape, startAbs)
     if (endShape) (patch as { endBinding?: unknown }).endBinding = createBindingForPoint(endShape, endAbs)
     scene.updateElement(elementId, patch)
+  }
+
+  /** After a frame is drawn, any existing element fully inside its final bounds becomes a member
+   * (`frameId` set) — moving the frame afterward moves its members along with it (see the `'move'`
+   * case in `pointerMove`). Membership is only assigned here, once, at creation time; there is no
+   * later re-evaluation as elements are dragged in or out of an existing frame (see
+   * technical-decisions.md for why that's a deliberate scope line, not an oversight). */
+  private captureFrameChildren(frameId: string): void {
+    const scene = useSceneStore.getState()
+    const frame = scene.elements[frameId]
+    if (!frame || frame.type !== 'frame') return
+    const frameBounds = rotatedElementBounds(frame)
+    const updates: Array<{ id: string; patch: Partial<SketchElement> }> = []
+    for (const el of Object.values(scene.elements)) {
+      if (el.id === frameId || el.type === 'frame' || el.frameId === frameId) continue
+      const b = rotatedElementBounds(el)
+      const fullyInside = b.minX >= frameBounds.minX && b.maxX <= frameBounds.maxX && b.minY >= frameBounds.minY && b.maxY <= frameBounds.maxY
+      if (fullyInside) updates.push({ id: el.id, patch: { frameId } })
+    }
+    if (updates.length > 0) scene.updateElements(updates)
   }
 
   /** Keep arrow/line endpoints bound to `movedShapeIds` glued to those shapes after a move/resize. */

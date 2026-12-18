@@ -66,7 +66,7 @@ mission specifically, starting from Priority 1.
 | Polygon (arbitrary N-sided) | Done | New `polygon` element type, 3-12 sides (default 6, hexagon), adjustable per-selection via a "Sides" slider in the properties panel; shares the vertex-list render/hit-test pattern used by Triangle/Star — see `progress.md` Priority 4 entry |
 | Double arrow | Done (via general controls) | "Arrowhead start" + "Arrowhead end" controls, not a dedicated tool — see `technical-decisions.md` §11 (also fixed a dead-control bug in the process) |
 | Sticky note | Done | A preset-styled `RectangleElement`, not a new type — see `data-model.md` §2 |
-| Frame | Not started | |
+| Frame | Done (core) | Grouping container with a name label, drawn behind its members; moving the frame moves members with it; deleting a frame un-parents rather than deletes them. Dynamic re-parenting (dragging a member in/out of an existing frame later), nested frames, and clipping are explicitly not built — see `progress.md` Priority 4 entry |
 | Lock/unlock | Done | Properties panel + right-click menu; locked elements are skipped by click/marquee/select-all but still right-clickable (to unlock); Delete (button and keyboard) skips locked elements |
 | Cut | Done | Ctrl+X and right-click menu; copies then deletes (skipping locked elements) |
 | Alignment guides / snapping | Done (move only) | Smart guides while dragging a selection — snaps to other elements' edges/centers (9-point candidate set per element), draws dashed guide lines, always on, no setting to disable. Angle-snap (Shift, 15°) already existed. Resize-time snapping and snap-to-grid are not built — see `progress.md` Priority 4 entry |

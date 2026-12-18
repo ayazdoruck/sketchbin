@@ -195,3 +195,79 @@ describe('ToolController — other shape tools in reverse-drag directions', () =
     expect(reverse).toMatchObject({ x: forward.x, y: forward.y, width: forward.width, height: forward.height })
   })
 })
+
+describe('ToolController — frames', () => {
+  beforeEach(resetStores)
+
+  const drawFrame = (controller: ToolController, from: Point, to: Point) => {
+    useUiStore.getState().setActiveTool('frame')
+    controller.pointerDown({ scenePoint: from, shiftKey: false, altKey: false })
+    controller.pointerMove({ scenePoint: to, shiftKey: false, altKey: false })
+    controller.pointerUp({ scenePoint: to, shiftKey: false, altKey: false })
+  }
+
+  const byType = (type: string) => Object.values(useSceneStore.getState().elements).find((e) => e.type === type)!
+
+  it('assigns frameId to an existing element fully inside the frame just drawn', () => {
+    const controller = new ToolController()
+    useUiStore.getState().setActiveTool('rectangle')
+    controller.pointerDown({ scenePoint: { x: 110, y: 110 }, shiftKey: false, altKey: false })
+    controller.pointerMove({ scenePoint: { x: 190, y: 190 }, shiftKey: false, altKey: false })
+    controller.pointerUp({ scenePoint: { x: 190, y: 190 }, shiftKey: false, altKey: false })
+
+    drawFrame(controller, { x: 100, y: 100 }, { x: 300, y: 300 })
+
+    const rect = byType('rectangle')
+    const frame = byType('frame')
+    expect(rect.frameId).toBe(frame.id)
+  })
+
+  it('does not assign frameId to an element outside the frame', () => {
+    const controller = new ToolController()
+    useUiStore.getState().setActiveTool('rectangle')
+    controller.pointerDown({ scenePoint: { x: 500, y: 500 }, shiftKey: false, altKey: false })
+    controller.pointerMove({ scenePoint: { x: 560, y: 560 }, shiftKey: false, altKey: false })
+    controller.pointerUp({ scenePoint: { x: 560, y: 560 }, shiftKey: false, altKey: false })
+
+    drawFrame(controller, { x: 100, y: 100 }, { x: 300, y: 300 })
+
+    expect(byType('rectangle').frameId).toBeNull()
+  })
+
+  it('moving a frame (clicked on its empty interior) moves its member along with it', () => {
+    const controller = new ToolController()
+    useUiStore.getState().setActiveTool('rectangle')
+    controller.pointerDown({ scenePoint: { x: 110, y: 110 }, shiftKey: false, altKey: false })
+    controller.pointerMove({ scenePoint: { x: 190, y: 190 }, shiftKey: false, altKey: false })
+    controller.pointerUp({ scenePoint: { x: 190, y: 190 }, shiftKey: false, altKey: false })
+    drawFrame(controller, { x: 100, y: 100 }, { x: 300, y: 300 })
+
+    useUiStore.getState().setActiveTool('selection')
+    // (250, 250) is inside the frame (100-300) but outside the rectangle member (110-190).
+    controller.pointerDown({ scenePoint: { x: 250, y: 250 }, shiftKey: false, altKey: false })
+    controller.pointerMove({ scenePoint: { x: 350, y: 350 }, shiftKey: false, altKey: false })
+    controller.pointerUp({ scenePoint: { x: 350, y: 350 }, shiftKey: false, altKey: false })
+
+    expect(byType('frame')).toMatchObject({ x: 200, y: 200 })
+    expect(byType('rectangle')).toMatchObject({ x: 210, y: 210 })
+    // The frame itself is selected (not its member) even though the member moved along with it.
+    expect(useSceneStore.getState().selectedIds).toEqual([byType('frame').id])
+  })
+
+  it('deleting a frame un-parents its member instead of deleting it too', () => {
+    const controller = new ToolController()
+    useUiStore.getState().setActiveTool('rectangle')
+    controller.pointerDown({ scenePoint: { x: 110, y: 110 }, shiftKey: false, altKey: false })
+    controller.pointerMove({ scenePoint: { x: 190, y: 190 }, shiftKey: false, altKey: false })
+    controller.pointerUp({ scenePoint: { x: 190, y: 190 }, shiftKey: false, altKey: false })
+    drawFrame(controller, { x: 100, y: 100 }, { x: 300, y: 300 })
+
+    const frameId = byType('frame').id
+    useSceneStore.getState().removeElements([frameId])
+
+    const rect = byType('rectangle')
+    expect(rect).toBeTruthy()
+    expect(rect.frameId).toBeNull()
+    expect(useSceneStore.getState().elements[frameId]).toBeUndefined()
+  })
+})

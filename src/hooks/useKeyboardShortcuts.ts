@@ -14,6 +14,7 @@ const TOOL_KEYS: Record<string, ToolType> = {
   o: 'ellipse',
   s: 'star',
   y: 'polygon',
+  f: 'frame',
   n: 'sticky-note',
   a: 'arrow',
   l: 'line',

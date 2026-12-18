@@ -23,6 +23,7 @@ Every element on the canvas shares `BaseElement`:
 | `groupIds` | `string[]` | innermost group last; empty = ungrouped |
 | `version` | `number` | bumped on every mutation; a cheap "did this element change" signal |
 | `locked` | `boolean` | toggled from the properties panel or the right-click menu; a locked element is skipped by ordinary click/marquee/select-all hit-testing (`engine/geometry/hitTest.ts`) but can still be targeted by right-click (`includeLocked`) so it can be unlocked again — see `progress.md`'s Priority 4 entry |
+| `frameId` | `string \| null` | the `FrameElement` (see below) this element is a member of, or `null`. Assigned only once, at the moment a frame is drawn around it — there's no continuous re-evaluation as elements are later dragged in or out of an existing frame, see `technical-decisions.md` |
 
 ## 2. Element types
 
@@ -35,6 +36,15 @@ Every element on the canvas shares `BaseElement`:
   is a fixed classic 5-point shape — point count and inner-radius ratio are
   constants, not per-element properties, a deliberate scope decision (see
   `technical-decisions.md`).
+- **`FrameElement`** — a visual grouping container, adds `name: string`.
+  Renders as a plain crisp outline (never the hand-drawn RoughJS pass other
+  shapes get) with its name above the top-left corner, always behind every
+  other element regardless of `elementOrder` position. Its own
+  `backgroundColor` is always `'transparent'` and it's deliberately excluded
+  from `isShape`, so it never shows the background/fill-style controls other
+  shapes get in the properties panel. See `technical-decisions.md` for the
+  membership model and what's explicitly out of scope (dynamic re-parenting,
+  nested frames, clipping).
 - **`LinearElement`** (`type: 'line' | 'arrow'`) — adds `points: Point[]`
   (relative to `x, y`), `startArrowhead`/`endArrowhead`
   (`'none' | 'arrow' | 'triangle' | 'dot'`), and `startBinding`/`endBinding:

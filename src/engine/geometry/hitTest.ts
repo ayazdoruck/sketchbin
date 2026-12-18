@@ -70,6 +70,7 @@ export const hitTestElement = (point: Point, el: SketchElement, tolerance = 4, i
     case 'rectangle':
     case 'image':
     case 'text':
+    case 'frame':
       return hitRectangle(local, el, tolerance)
     case 'ellipse':
       return hitEllipse(local, el, tolerance)

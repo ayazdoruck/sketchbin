@@ -47,6 +47,15 @@ export const PolygonIcon = () => (
   </svg>
 )
 
+export const FrameIcon = () => (
+  <svg {...base}>
+    <path d="M7 3v18" />
+    <path d="M17 3v18" />
+    <path d="M3 7h18" />
+    <path d="M3 17h18" />
+  </svg>
+)
+
 export const StickyNoteIcon = () => (
   <svg {...base}>
     <path d="M5 4h10l4 4v12H5z" />

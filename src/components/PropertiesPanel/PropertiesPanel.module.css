@@ -77,6 +77,22 @@
   cursor: pointer;
 }
 
+.textInput {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: var(--sb-radius-sm);
+  border: 1px solid var(--sb-border-strong);
+  background: var(--sb-bg-app);
+  color: var(--sb-text-primary);
+  font-size: 13px;
+  font-family: var(--sb-font-sans);
+}
+
+.textInput:focus {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: -1px;
+}
+
 .segmented {
   display: flex;
   gap: 4px;

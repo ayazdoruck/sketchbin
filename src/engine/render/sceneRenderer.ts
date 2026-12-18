@@ -8,6 +8,7 @@ import type { SnapGuide } from '../geometry/snapping'
 import {
   drawDiamond,
   drawEllipse,
+  drawFrameElement,
   drawFreehand,
   drawImageElement,
   drawLinear,
@@ -189,9 +190,16 @@ export const renderScene = (canvas: HTMLCanvasElement, opts: RenderOptions) => {
   ctx.scale(opts.viewport.zoom, opts.viewport.zoom)
 
   const rc = rough.canvas(canvas)
+  // Frames always render behind every other element, regardless of their position in
+  // elementOrder — they're containers, not content, and a member drawn "under" its own frame would
+  // look broken. `ToolController#topHitAt` mirrors this same behind-everything rule for hit-testing.
   for (const id of opts.elementOrder) {
     const el = opts.elements[id]
-    if (!el || el.id === opts.editingTextId) continue
+    if (el?.type === 'frame') drawFrameElement(ctx, el)
+  }
+  for (const id of opts.elementOrder) {
+    const el = opts.elements[id]
+    if (!el || el.id === opts.editingTextId || el.type === 'frame') continue
     drawOneElement(ctx, el, opts.imageCache, rc)
   }
 

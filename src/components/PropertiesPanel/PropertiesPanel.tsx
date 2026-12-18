@@ -60,6 +60,7 @@ const CREATION_TOOL_TYPE: Record<string, SketchElement['type'] | null> = {
   ellipse: 'ellipse',
   star: 'star',
   polygon: 'polygon',
+  frame: 'frame',
   // A sticky note is created as a plain RectangleElement (see factory.ts#createStickyNote) —
   // the properties panel should treat it exactly like the Rectangle tool.
   'sticky-note': 'rectangle',
@@ -116,6 +117,8 @@ export const PropertiesPanel = () => {
   const hasStroke = hasSelection ? selectedElements.some((e) => e.type !== 'image') : creationType !== 'image'
   const supportsPolygonSides = hasSelection ? selectedElements.some((e) => e.type === 'polygon') : creationType === 'polygon'
   const selectedPolygonSides = selectedElements.find((e): e is Extract<SketchElement, { type: 'polygon' }> => e.type === 'polygon')?.sides
+  const selectedFrame =
+    selectedElements.length === 1 && selectedElements[0].type === 'frame' ? (selectedElements[0] as Extract<SketchElement, { type: 'frame' }>) : null
 
   const applyStyle = (patch: Partial<StyleDefaults>) => {
     updateStyle(patch)
@@ -155,6 +158,19 @@ export const PropertiesPanel = () => {
 
   return (
     <div className={styles.panel} data-visible={isVisible}>
+      {selectedFrame && (
+        <section className={styles.section}>
+          <span className={styles.label}>Name</span>
+          <input
+            type="text"
+            className={styles.textInput}
+            value={selectedFrame.name}
+            onFocus={beginHistoryEntry}
+            onChange={(e) => updateElements([{ id: selectedFrame.id, patch: { name: e.target.value } }])}
+          />
+        </section>
+      )}
+
       {hasStroke && (
         <section className={styles.section}>
           <span className={styles.label}>Stroke</span>

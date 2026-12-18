@@ -134,6 +134,11 @@ export const useSceneStore = create<SceneState>((set, get) => ({
       const idSet = new Set(ids)
       const elements = { ...s.elements }
       for (const id of ids) delete elements[id]
+      // Deleting a frame un-parents its members rather than deleting them too — the least
+      // surprising behavior, matching how ungrouping never deletes anything either.
+      for (const el of Object.values(elements)) {
+        if (el.frameId && idSet.has(el.frameId)) elements[el.id] = { ...el, frameId: null, version: el.version + 1 }
+      }
       return {
         elements,
         elementOrder: s.elementOrder.filter((id) => !idSet.has(id)),
@@ -215,6 +220,17 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   canUndo: () => history.canUndo,
   canRedo: () => history.canRedo,
 }))
+
+/** Ids of every element whose `frameId` matches one of `frameIds` — used only to decide which
+ * elements should move along with a dragged frame, never to expand `selectedIds` itself (a frame's
+ * members don't show their own selection outline when the frame is selected, only the frame does). */
+export const frameChildrenIds = (elements: ElementMap, frameIds: string[]): string[] => {
+  if (frameIds.length === 0) return []
+  const frameIdSet = new Set(frameIds)
+  return Object.values(elements)
+    .filter((el) => el.frameId && frameIdSet.has(el.frameId))
+    .map((el) => el.id)
+}
 
 /** Expand a selection to include every element sharing a group with any already-selected element. */
 export const expandSelectionToGroups = (elements: ElementMap, ids: string[]): string[] => {
