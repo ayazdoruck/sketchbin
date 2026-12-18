@@ -210,6 +210,13 @@ export const buildCommands = (): Command[] => {
       run: () => downloadBlob(exportToJson(scene.elements, scene.elementOrder, scene.canvasBackgroundColor), 'sketchbin-drawing.sketchbin.json'),
     },
     {
+      id: 'templates',
+      label: 'Templates',
+      category: 'File',
+      keywords: 'insert starter flowchart mind map kanban',
+      run: () => ui.setDialog('templates'),
+    },
+    {
       id: 'import-json',
       label: 'Open Sketchbin file',
       category: 'File',

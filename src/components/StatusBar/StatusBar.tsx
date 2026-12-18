@@ -6,7 +6,7 @@ import { isSupabaseConfigured } from '../../lib/supabaseClient'
 import { exportToJson, exportToPng, exportToSvg, downloadBlob } from '../../persistence/exportImport'
 import { openSketchbinFilePicker } from '../../persistence/importFlow'
 import { usePresence } from '../../hooks/usePresence'
-import { CheckIcon, DownloadIcon, MenuIcon, MoonIcon, RedoIcon, SearchIcon, SunIcon, TrashIcon, UndoIcon, UploadIcon, UserIcon } from '../icons'
+import { CheckIcon, DownloadIcon, MenuIcon, MoonIcon, RedoIcon, SearchIcon, SunIcon, TemplatesIcon, TrashIcon, UndoIcon, UploadIcon, UserIcon } from '../icons'
 import styles from './StatusBar.module.css'
 
 const CANVAS_BACKGROUNDS = ['transparent', '#ffffff', '#f5f5f4', '#fef3c7', '#e0f2fe', '#1e1e2e']
@@ -149,6 +149,16 @@ export const StatusBar = () => {
               </button>
               <button type="button" className={styles.menuItem} onClick={handleImport}>
                 <UploadIcon /> Open Sketchbin file
+              </button>
+              <button
+                type="button"
+                className={styles.menuItem}
+                onClick={() => {
+                  closeMenu()
+                  setDialog('templates')
+                }}
+              >
+                <TemplatesIcon /> Templates
               </button>
               <div className={styles.menuDivider} />
               <button

@@ -73,7 +73,7 @@ mission specifically, starting from Priority 1.
 | Rulers | Done | Horizontal/vertical tick-marked bars, genuinely reserved screen space (not overlaid on the canvas, so they never steal pointer events) via a CSS grid layout; toggled from the app menu/command palette like the grid — see `progress.md` Priority 4 entry |
 | Coordinate readout | Done | Live cursor scene-position pill, bottom-right of the canvas |
 | Canvas background customization | Done | Preset swatches + custom color picker in the app menu; persisted/exported with the drawing; PNG/SVG export honor it (and a genuine pre-existing PNG-transparency bug was found and fixed in the process — see `technical-decisions.md` §13) |
-| Templates | Not started | |
+| Templates | Done | 3 starters (Flowchart, Mind map, Kanban board), inserted additively (never replaces the canvas) and centered on whatever's currently visible — see `progress.md` Priority 4 entry |
 | Reusable element library | Not started | |
 | Command palette | Done | `Ctrl+K`, fuzzy-filtered across Tool/Edit/View/File/Help categories, selection-aware (Copy/Cut/Duplicate/Delete/Lock/Group/layering only appear when applicable, mirroring the right-click menu), local keyboard navigation — see `progress.md` Priority 4 entry |
 

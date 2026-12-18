@@ -261,6 +261,15 @@ export const UserIcon = () => (
   </svg>
 )
 
+export const TemplatesIcon = () => (
+  <svg {...base}>
+    <rect x="3" y="3" width="7" height="7" rx="1" />
+    <circle cx="17.5" cy="6.5" r="3.5" />
+    <path d="M3 21v-7h7v7z" />
+    <path d="M14 21l3.5-7 3.5 7z" />
+  </svg>
+)
+
 export const SearchIcon = () => (
   <svg {...base} width={16} height={16}>
     <circle cx="11" cy="11" r="7" />

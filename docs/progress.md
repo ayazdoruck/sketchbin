@@ -889,8 +889,79 @@ lines was added. Combining grid-snap and element-snap well (which should
 win when they disagree, whether they stack) is a small follow-up, not
 attempted here to keep this pass's scope to what was actually tested.
 
-### 5. Next action
+### 5. Next action (superseded — see below)
 
 Remaining Priority 4 items: templates next, then frame and a reusable
 element library — the latter two are the most likely to stay deferred again
 if time runs short, communicated honestly rather than shipped shallow.
+
+## Priority 4 (continued) — Templates
+
+**Status**: Done (3 starters).
+
+### 1. What was built
+
+`engine/templates/templates.ts` defines three starter templates — Flowchart
+starter, Mind map, Kanban board — each a plain builder function returning
+fresh `SketchElement`s (built from the existing factory functions, so they
+get real ids via `generateId()` every call, not reused static ones) laid
+out relative to `(0, 0)`. `engine/templates/insertTemplate.ts` offsets a
+template to the center of whatever's currently visible in the viewport and
+adds it to the scene — **additively**, never replacing existing content,
+since Sketchbin has no per-document "new from template" concept and
+silently clearing someone's drawing to drop in a template would be a bad
+surprise. The inserted elements are selected afterward so the user can
+immediately drag the whole thing into place.
+
+UI: a "Templates" dialog (`components/Templates/`, same shared `Dialog`
+shell as the sign-in dialog) listing each template as a card with its name
+and a one-line description — no thumbnail preview image, which would need
+rendering each template to an offscreen canvas; text-only is honest for
+this pass rather than a half-built preview system. Reached from the app
+menu and the command palette.
+
+### 2. A real contrast bug, found via live testing
+
+The first pass gave every piece of template text the same ink color as the
+shape outlines (tracking the current theme, light ink in dark mode). That's
+correct for text sitting directly on the canvas, but every label in these
+templates sits *on top of* a light pastel box or sticky note — in dark
+theme, that produced light text on a light background, unreadable. Caught
+by actually looking at a live screenshot, not assumed from the code.
+
+Fixed by giving labels a fixed dark ink by default (`LABEL_INK = '#211d14'`
+in `templates.ts`), since every pastel box/sticky-note background these
+templates use is light regardless of app theme — while the few labels that
+*do* sit directly on the canvas (the flowchart's "Yes"/"No" captions beside
+the arrows, the kanban lane headers over an unfilled lane outline) pass
+`style.strokeColor` explicitly to keep tracking the theme correctly. Verified
+both ways live: all three templates inserted fresh in both light and dark
+theme, confirming every label reads clearly in both. Also confirmed (and
+correctly did *not* try to fix) that toggling the theme *after* inserting a
+template doesn't recolor it — expected, already-documented behavior
+(`technical-decisions.md` §8), not something templates need to special-case.
+
+### 3. Tested
+
+`tsc -b` and `npm run build` clean; no new unit tests (the templates are
+static layout data, not logic — verified by eye via live rendering instead,
+which is what would actually catch a layout or contrast problem). Live
+browser verification: inserted each of the three templates, confirmed
+correct layout, arrow connections, and text contrast in both themes.
+
+### 4. Files changed
+
+New: `engine/templates/{templates.ts,insertTemplate.ts}`,
+`components/Templates/{TemplatesDialogContent.tsx,Templates.module.css}`.
+Modified: `state/uiStore.ts` (`'templates'` dialog type),
+`components/Dialogs/DialogHost.tsx`, `components/StatusBar/StatusBar.tsx`,
+`components/CommandPalette/commands.ts`, `components/icons.tsx`
+(`TemplatesIcon`).
+
+### 5. Next action
+
+Frame and a reusable element library are the remaining Priority 4 items —
+both are the most complex of what's left and the most likely to stay
+deferred again if time runs short, communicated honestly rather than shipped
+shallow. Otherwise, Priority 5 (collaboration) or further Priority 3 gaps
+(password reset, cloud image storage) — whichever the user prefers next.
