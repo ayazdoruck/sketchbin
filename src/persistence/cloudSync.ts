@@ -3,6 +3,7 @@ import { useAuthStore } from '../state/authStore'
 import { useSceneStore } from '../state/sceneStore'
 import { useUiStore, type Viewport } from '../state/uiStore'
 import type { ElementMap, SketchElement } from '../types/elements'
+import { ensureImagesAvailableLocally, uploadImagesForPush } from './imageStorage'
 
 const CLOUD_PUSH_DELAY_MS = 1500
 
@@ -97,7 +98,11 @@ const resolveDrawingId = async (userId: string): Promise<string | null> => {
   return null
 }
 
-const applyCloudRow = (row: CloudDrawingRow): void => {
+const applyCloudRow = async (row: CloudDrawingRow, userId: string): Promise<void> => {
+  // Fetch any images this device doesn't have cached yet *before* swapping the scene in, so the
+  // normal local-only image-loading effect in CanvasStage.tsx finds them already in IndexedDB on
+  // its very first pass instead of needing its own cloud-aware fallback.
+  await ensureImagesAvailableLocally(row.elements, userId)
   const elements: ElementMap = Object.fromEntries(row.elements.map((el) => [el.id, el]))
   useSceneStore.getState().replaceScene(elements, row.element_order, row.canvas_background_color)
   if (row.viewport) useUiStore.getState().setViewport(row.viewport)
@@ -130,7 +135,7 @@ export const reconcileOnSignIn = async (userId: string): Promise<void> => {
   if (cachedVersion == null) {
     const scene = useSceneStore.getState()
     if (scene.elementOrder.length === 0) {
-      if (row.elements.length > 0) applyCloudRow(row)
+      if (row.elements.length > 0) await applyCloudRow(row, userId)
       else {
         knownVersion = row.version
         setCachedVersion(row.id, row.version)
@@ -151,8 +156,22 @@ export const reconcileOnSignIn = async (userId: string): Promise<void> => {
   knownVersion = row.version
 }
 
-export const applyPendingCloudRow = (): void => {
-  if (pendingCloudRow) applyCloudRow(pendingCloudRow)
+/** Read-only peek at which drawing this device currently considers "open," for UI that wants to
+ * highlight it (the "My Drawings" dashboard) without needing its own copy of the cache-key logic. */
+export const getCurrentDrawingId = (userId: string): string | null => getCachedDrawingId(userId)
+
+/** Points the sync engine at a different drawing — called by `dashboard.ts` after the user opens or
+ * creates a drawing from the "My Drawings" dialog, so the next push is gated against *that*
+ * drawing's version rather than whatever was previously current. */
+export const setCurrentDrawing = (userId: string, drawingId: string, version: number): void => {
+  setCachedDrawingId(userId, drawingId)
+  setCachedVersion(drawingId, version)
+  knownVersion = version
+}
+
+export const applyPendingCloudRow = async (): Promise<void> => {
+  const userId = useAuthStore.getState().userId
+  if (pendingCloudRow && userId) await applyCloudRow(pendingCloudRow, userId)
   pendingCloudRow = null
   useUiStore.getState().setDialog(null)
 }
@@ -175,12 +194,19 @@ const pushNow = async (userId: string): Promise<void> => {
     useUiStore.getState().setCloudSyncStatus('syncing')
     const scene = useSceneStore.getState()
     const { viewport } = useUiStore.getState()
+    const elementsToSync = scene.elementOrder.map((id) => scene.elements[id]).filter(Boolean)
     const payload = {
-      elements: scene.elementOrder.map((id) => scene.elements[id]).filter(Boolean),
+      elements: elementsToSync,
       element_order: scene.elementOrder,
       canvas_background_color: scene.canvasBackgroundColor,
       viewport,
     }
+    // Fire-and-forget on purpose: an image still mid-upload when the row write below completes
+    // isn't a correctness problem (the row doesn't store image bytes, just the `fileId` reference),
+    // just a narrow window where another device that pulls this drawing *right now* wouldn't find
+    // the image yet — the next push's upload call picks up any that failed or raced, since it isn't
+    // gated on this one's completion.
+    void uploadImagesForPush(elementsToSync, userId)
 
     const id = await resolveDrawingId(userId)
     if (!id) {

@@ -84,11 +84,14 @@ only see, create, update, or delete their own drawings.
 **RLS** (on `storage.objects`, scoped to this bucket): a user may
 `SELECT`/`INSERT`/`UPDATE`/`DELETE` only objects whose path's first segment
 equals their own `auth.uid()` — i.e. every uploaded file must live at
-`<user-id>/...`. **Not yet wired up to the client** — `ImageElement`s are
-still stored only in local IndexedDB (`persistence/db.ts`'s `files` store);
-uploading pasted/inserted images to this bucket is a follow-up, not part of
-this pass (see `progress.md`'s Priority 3 entry for what was and wasn't
-built).
+`<user-id>/...`. Wired up to the client (`persistence/imageStorage.ts`):
+`ImageElement`s are still stored primarily in local IndexedDB
+(`persistence/db.ts`'s `files` store) — that stays the source of truth for
+the device that created them — but a signed-in push also uploads each
+image's blob to this bucket at `<user-id>/<fileId>`, and pulling a cloud
+drawing downloads and locally caches any image blob the receiving device
+doesn't already have. See `cloud-sync.md` §7 for the full design and what
+was tested.
 
 ## 4. What the client never does
 

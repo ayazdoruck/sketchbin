@@ -404,3 +404,33 @@ bottom `elementOrder` loop both already had — the single-loop version would
 have made a member unclickable whenever its wrapping frame happened to sit
 later in `elementOrder` than the member itself (the common case, since a
 frame is usually drawn *around* elements that already existed).
+
+## 18. "Current drawing" is a per-device pointer, not an account-wide concept
+
+**Chosen**: when the multi-drawing dashboard and cloud image storage were
+added, `cloudSync.ts` kept tracking exactly one drawing id at a time (now
+settable via `setCurrentDrawing`, called by the dashboard) rather than
+introducing some account-level "active drawing" the server is aware of.
+Switching drawings is purely a local `localStorage` cache update plus a
+scene swap — the server only ever sees ordinary reads and writes to
+whichever row id the client happens to send.
+
+**Why**: an account-wide "active drawing" would need to live somewhere
+server-side (a new column, or a separate small table) and immediately
+raises a question this pass has no reason to answer yet — what happens
+when the *same account* has the dashboard open in two tabs and switches
+drawings in one? Keeping "current" purely local sidesteps that entirely:
+each tab/device independently decides what it's looking at, exactly like a
+single autosaved document already worked before multi-drawing existed, just
+now with a choice of *which* document. If multi-tab-aware "what is everyone
+looking at" ever becomes a real requirement, that's Priority 5
+(collaboration) territory, not a Priority 3 concern.
+
+**The dashboard reuses `ensureImagesAvailableLocally`/`uploadImagesForPush`
+from `imageStorage.ts` rather than duplicating image-sync logic** —
+opening a drawing from the dashboard needs exactly the same "make sure
+every image this drawing references is available locally before the scene
+swap" step reconcile-on-sign-in already needed, so it calls the identical
+function rather than re-implementing a second copy of the same fetch-and-
+cache logic. See `cloud-sync.md` §7–8 for the full design and what was
+tested.

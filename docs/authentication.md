@@ -117,11 +117,64 @@ across a page reload (the restored session carries `userId`/`email`
 correctly without re-entering credentials).
 
 **Not tested**: Google/OAuth sign-in (not implemented — no credentials
-provided), password reset (not implemented in this pass — see
-`progress.md`), and an *invalid*-password sign-in error path specifically
+provided), and an *invalid*-password sign-in error path specifically
 (the unconfirmed-account error path was tested instead, which exercises the
 same error-rendering code; a wrong-password attempt would route through the
 identical `signInWithPassword` → `set({ error: ... })` → `AuthDialogContent`
 render path, just with the message text Supabase returns for that case —
 not re-tested as a separate case given the shared, already-verified code
 path).
+
+## 6. Password reset
+
+"Forgot password?" (sign-in form, `AuthDialogContent`) switches to a
+dedicated `mode: 'reset'` — email only, calling
+`authStore.ts#requestPasswordReset`, which wraps
+`supabase.auth.resetPasswordForEmail(email, { redirectTo:
+window.location.origin })`. The email Supabase sends contains a link back to
+that `redirectTo` origin with a recovery token; **that origin must be
+allow-listed in the Supabase project's Authentication > URL Configuration**
+for the redirect to actually land here rather than erroring — the reset
+email itself sends regardless of that configuration, so this pass's
+`requestPasswordReset` call was verified to succeed (no error, "check your
+email" shown) even though the redirect target isn't configured yet (see
+`progress.md`'s Priority 3 entries for the outstanding dashboard-config
+note).
+
+Clicking the link lands back on the app with a temporary recovery session;
+`supabase.auth.onAuthStateChange` fires a `'PASSWORD_RECOVERY'` event, which
+`authStore.ts#init` turns into `isPasswordRecovery: true`. A small effect in
+`App.tsx` forces the sign-in dialog open whenever that flips true — there's
+no other reasonable place for a recovery link to land — and
+`AuthDialogContent` checks `isPasswordRecovery` *before* its normal mode
+switch, replacing the whole form with a single "set a new password" field
+that calls `authStore.ts#updatePassword` (`supabase.auth.updateUser({
+password })`), clearing `isPasswordRecovery` on success.
+
+**Tested**: `requestPasswordReset` against the real project (succeeds,
+"check your email" shown, no console errors). The recovery-landing UI path
+(forced dialog open, "set a new password" form) was verified by directly
+setting `isPasswordRecovery: true` on the live store via the dev hook
+(`window.__sketchbinDev.auth.setState(...)`) rather than by actually
+clicking a real recovery email link — same category of gap as email
+confirmation's redirect target, gated on the Supabase dashboard's URL
+Configuration the user hasn't finished yet. **Not tested**: the full
+click-through (real email → real redirect → `updatePassword` actually
+changing the account's password) — that requires the redirect URL
+configuration to be in place first.
+
+## 7. Profile editing
+
+A "Profile" dialog (signed-in only — `components/Auth/
+ProfileDialogContent.tsx`), reachable from the app menu and command
+palette, edits the `profiles` row's `display_name` and `avatar_url` via
+`authStore.ts#updateProfile`. Avatar is a plain URL text field, not an
+upload — building upload infrastructure (and deciding which storage bucket
+and path convention to use for it) just for a profile picture wasn't worth
+it alongside the drawing-file cloud storage this same mission pass already
+needed to build for a different reason; a user who wants a custom avatar
+pastes a link to one they host elsewhere.
+
+**Tested** against the real project: updated both fields through the actual
+dialog UI, confirmed via direct SQL that the `profiles` row's
+`display_name`/`avatar_url`/`updated_at` all changed correctly.

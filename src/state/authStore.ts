@@ -9,6 +9,12 @@ interface AuthState {
   userId: string | null
   email: string | null
   displayName: string | null
+  avatarUrl: string | null
+  /** True once Supabase's password-recovery link has been clicked and its (temporary) session
+   * lands back in this app — see `requestPasswordReset`/`updatePassword` and
+   * `components/Auth/AuthDialogContent.tsx`, which shows a mandatory "set a new password" form
+   * instead of the normal sign-in/sign-up form while this is true. */
+  isPasswordRecovery: boolean
   /** Last sign-in/sign-up error, surfaced by AuthScreen. Cleared on every new attempt. */
   error: string | null
 
@@ -27,6 +33,15 @@ interface AuthState {
   signInWithPassword: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
   clearError: () => void
+  /** Sends Supabase's password-reset email. The link it contains redirects back to this app's own
+   * origin (`redirectTo`) — that origin must be allow-listed in the Supabase project's Authentication
+   * > URL Configuration for the redirect to actually land here instead of erroring; the reset email
+   * itself sends regardless of that configuration. */
+  requestPasswordReset: (email: string) => Promise<{ error: string | null }>
+  /** Only meaningful while `isPasswordRecovery` is true (a real session from the recovery link is
+   * required — Supabase's `updateUser` call fails otherwise). Clears `isPasswordRecovery` on success. */
+  updatePassword: (newPassword: string) => Promise<{ error: string | null }>
+  updateProfile: (patch: { displayName?: string; avatarUrl?: string }) => Promise<{ error: string | null }>
   /** Called once per sign-in transition (fresh sign-in or a restored session on page load) — see
    * `App.tsx`, which wires this to `cloudSync.ts#reconcileOnSignIn` without authStore needing to
    * import cloudSync itself (keeps the dependency one-directional). */
@@ -36,7 +51,7 @@ interface AuthState {
 
 const applySession = (set: (patch: Partial<AuthState>) => void, session: Session | null) => {
   if (!session?.user) {
-    set({ status: 'signed-out', userId: null, email: null, displayName: null })
+    set({ status: 'signed-out', userId: null, email: null, displayName: null, avatarUrl: null })
     return
   }
   set({ status: 'signed-in', userId: session.user.id, email: session.user.email ?? null })
@@ -47,6 +62,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   userId: null,
   email: null,
   displayName: null,
+  avatarUrl: null,
+  isPasswordRecovery: false,
   error: null,
   onSignedIn: null,
   setOnSignedIn: (handler) => set({ onSignedIn: handler }),
@@ -56,8 +73,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     let lastUserId: string | null = null
     let cancelled = false
 
-    const handleSession = (session: Session | null) => {
+    const handleSession = (event: string, session: Session | null) => {
       if (cancelled) return
+      if (event === 'PASSWORD_RECOVERY') set({ isPasswordRecovery: true })
       const wasSignedIn = lastUserId !== null
       applySession(set, session)
       const nextUserId = session?.user?.id ?? null
@@ -68,19 +86,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (nextUserId) {
         void supabase!
           .from('profiles')
-          .select('display_name')
+          .select('display_name, avatar_url')
           .eq('id', nextUserId)
           .maybeSingle()
           .then(({ data }) => {
-            if (!cancelled && data?.display_name) set({ displayName: data.display_name })
+            if (cancelled) return
+            if (data?.display_name) set({ displayName: data.display_name })
+            if (data?.avatar_url) set({ avatarUrl: data.avatar_url })
           })
       }
     }
 
-    supabase.auth.getSession().then(({ data }) => handleSession(data.session))
+    supabase.auth.getSession().then(({ data }) => handleSession('INITIAL_SESSION', data.session))
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => handleSession(session))
+    } = supabase.auth.onAuthStateChange((event, session) => handleSession(event, session))
 
     return () => {
       cancelled = true
@@ -112,6 +132,31 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signOut: async () => {
     if (!supabase) return
     await supabase.auth.signOut()
+  },
+
+  requestPasswordReset: async (email) => {
+    if (!supabase) return { error: null }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
+    return { error: error?.message ?? null }
+  },
+
+  updatePassword: async (newPassword) => {
+    if (!supabase) return { error: null }
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    if (!error) set({ isPasswordRecovery: false })
+    return { error: error?.message ?? null }
+  },
+
+  updateProfile: async (patch) => {
+    if (!supabase || !get().userId) return { error: null }
+    const row: { display_name?: string; avatar_url?: string } = {}
+    if (patch.displayName !== undefined) row.display_name = patch.displayName
+    if (patch.avatarUrl !== undefined) row.avatar_url = patch.avatarUrl
+    const { error } = await supabase.from('profiles').update(row).eq('id', get().userId!)
+    if (error) return { error: error.message }
+    if (patch.displayName !== undefined) set({ displayName: patch.displayName })
+    if (patch.avatarUrl !== undefined) set({ avatarUrl: patch.avatarUrl })
+    return { error: null }
   },
 
   clearError: () => set({ error: null }),

@@ -5,6 +5,8 @@ import { clearDatabase } from '../../persistence/db'
 import { applyPendingCloudRow, dismissPendingCloudRow } from '../../persistence/cloudSync'
 import { usePresence } from '../../hooks/usePresence'
 import { AuthDialogContent } from '../Auth/AuthDialogContent'
+import { ProfileDialogContent } from '../Auth/ProfileDialogContent'
+import { DashboardDialogContent } from '../Dashboard/DashboardDialogContent'
 import { TemplatesDialogContent } from '../Templates/TemplatesDialogContent'
 import { LibraryDialogContent } from '../Library/LibraryDialogContent'
 import { CloseIcon } from '../icons'
@@ -128,6 +130,18 @@ export const DialogHost = () => {
         </div>
       )}
 
+      {activeDialog === 'profile' && (
+        <div className={styles.dialog} data-visible={isVisible} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Profile">
+          <ProfileDialogContent onClose={close} />
+        </div>
+      )}
+
+      {activeDialog === 'dashboard' && (
+        <div className={styles.dialog} data-visible={isVisible} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="My Drawings">
+          <DashboardDialogContent onClose={close} />
+        </div>
+      )}
+
       {activeDialog === 'templates' && (
         <div className={styles.dialog} data-visible={isVisible} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Templates">
           <TemplatesDialogContent onClose={close} />
@@ -159,7 +173,7 @@ export const DialogHost = () => {
             <button type="button" className={styles.secondaryButton} onClick={dismissPendingCloudRow}>
               Keep this one
             </button>
-            <button type="button" className={styles.dangerButton} onClick={applyPendingCloudRow}>
+            <button type="button" className={styles.dangerButton} onClick={() => void applyPendingCloudRow()}>
               Load cloud version
             </button>
           </div>

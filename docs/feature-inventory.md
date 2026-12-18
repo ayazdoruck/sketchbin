@@ -44,16 +44,16 @@ mission specifically, starting from Priority 1.
 | Item | Status | Note |
 |---|---|---|
 | Backend/database architecture decision | Done | Supabase, chosen and provisioned by the user (project `sketchbin`, `eu-central-1`); schema verified directly against the live project before any client code was written — see `database-schema.md` |
-| Authentication (registration/login/logout) | Done | Email/password via Supabase Auth, opt-in (StatusBar menu / command palette "Sign in"), never gates the canvas — see `authentication.md`. Password reset not built yet |
-| User profiles | Partial | `profiles` row auto-created on sign-up, read for display name; no profile-editing UI yet |
+| Authentication (registration/login/logout/reset) | Done | Email/password via Supabase Auth, opt-in (StatusBar menu / command palette "Sign in"), never gates the canvas — see `authentication.md`. Password reset request verified against the real project; the full click-through needs the Supabase dashboard's redirect URL configured first (user-side task, not code) |
+| User profiles | Done | Editable display name + avatar URL (plain link, not an upload) via a "Profile" dialog — see `authentication.md` §7 |
 | Database architecture | Done | See `database-schema.md` — `profiles` + `drawings` (RLS-scoped, optimistic-concurrency `version` column) + a private `drawing-files` storage bucket |
-| Cloud drawing storage | Done (one drawing per account) | See `cloud-sync.md` §1 for why one, not a multi-drawing dashboard, in this pass |
+| Cloud drawing storage | Done | See `cloud-sync.md` §1 — each device tracks one "current" drawing at a time, repointable via the dashboard below; many drawings per account are now fully supported |
 | Autosave (cloud) | Done | Debounced push layered on the existing local autosave subscription, verified via live SQL inspection to increment `version` by exactly 1 per real edit — see `cloud-sync.md` §2–3 |
 | Offline-first sync | Partial | Version-gated optimistic concurrency + a conflict dialog for genuine divergence (see `cloud-sync.md` §4–5); no offline write queue — a push attempted with no network simply fails and reports `cloudSyncStatus: 'error'`, retried on the next debounced change rather than automatically retried in the background |
 | Cross-device access | Done | Verified live: sign in on a cleared ("fresh device") local state correctly pulls the cloud drawing down — see `cloud-sync.md` §6 |
 | Google/OAuth sign-in | Not started | Needs separate OAuth credentials the user hasn't provided |
-| Cloud image storage | Not started | `drawing-files` bucket + RLS exist and are verified correct; nothing uploads to it yet — `ImageElement` blobs are still IndexedDB-only |
-| Multi-drawing dashboard | Not started | The `drawings` schema already supports it (no unique constraint on `owner_id`); only the client's single-drawing assumption would need to change |
+| Cloud image storage | Done | Image blobs upload to the `drawing-files` bucket on push and download-and-cache locally on pull, verified against real storage objects and a genuine fresh-device simulation — see `cloud-sync.md` §7 |
+| Multi-drawing dashboard | Done | "My Drawings" — list/create/open/rename/(soft)delete, reachable from the app menu and command palette when signed in — see `cloud-sync.md` §8 |
 
 ## Priority 4 — Drawing Features
 

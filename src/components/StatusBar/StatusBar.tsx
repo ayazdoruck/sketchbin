@@ -6,7 +6,7 @@ import { isSupabaseConfigured } from '../../lib/supabaseClient'
 import { exportToJson, exportToPng, exportToSvg, downloadBlob } from '../../persistence/exportImport'
 import { openSketchbinFilePicker } from '../../persistence/importFlow'
 import { usePresence } from '../../hooks/usePresence'
-import { CheckIcon, DownloadIcon, LibraryIcon, MenuIcon, MoonIcon, RedoIcon, SearchIcon, SunIcon, TemplatesIcon, TrashIcon, UndoIcon, UploadIcon, UserIcon } from '../icons'
+import { CheckIcon, DashboardIcon, DownloadIcon, LibraryIcon, MenuIcon, MoonIcon, RedoIcon, SearchIcon, SunIcon, TemplatesIcon, TrashIcon, UndoIcon, UploadIcon, UserIcon } from '../icons'
 import styles from './StatusBar.module.css'
 
 const CANVAS_BACKGROUNDS = ['transparent', '#ffffff', '#f5f5f4', '#fef3c7', '#e0f2fe', '#1e1e2e']
@@ -110,6 +110,26 @@ export const StatusBar = () => {
               {isSupabaseConfigured && authStatus === 'signed-in' && (
                 <>
                   <div className={styles.menuSectionLabel}>{authDisplayName ?? authEmail}</div>
+                  <button
+                    type="button"
+                    className={styles.menuItem}
+                    onClick={() => {
+                      closeMenu()
+                      setDialog('dashboard')
+                    }}
+                  >
+                    <DashboardIcon /> My Drawings
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.menuItem}
+                    onClick={() => {
+                      closeMenu()
+                      setDialog('profile')
+                    }}
+                  >
+                    <UserIcon /> Profile
+                  </button>
                   <button
                     type="button"
                     className={styles.menuItem}

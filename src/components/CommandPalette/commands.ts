@@ -258,6 +258,8 @@ export const buildCommands = (): Command[] => {
   if (isSupabaseConfigured) {
     const auth = useAuthStore.getState()
     if (auth.status === 'signed-in') {
+      commands.push({ id: 'dashboard', label: 'My Drawings', category: 'File', keywords: 'dashboard switch open drawings', run: () => ui.setDialog('dashboard') })
+      commands.push({ id: 'profile', label: 'Profile', category: 'File', keywords: 'account name avatar', run: () => ui.setDialog('profile') })
       commands.push({ id: 'sign-out', label: 'Sign out', category: 'File', keywords: 'account cloud', run: () => void auth.signOut() })
     } else {
       commands.push({ id: 'sign-in', label: 'Sign in / Create account', category: 'File', keywords: 'account cloud login', run: () => ui.setDialog('auth') })

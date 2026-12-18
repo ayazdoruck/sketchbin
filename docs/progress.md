@@ -1164,9 +1164,120 @@ separate problem than this pass's scope.
 already made for Templates — text-only (name + element count) is honest for
 this pass rather than a half-built offscreen-render preview system.
 
-### 5. Next action
+### 5. Next action (superseded — see below)
 
 All of Priority 4's originally-listed items are now built. Remaining open
 work: Priority 5 (collaboration), or the Priority 3 gaps already on record
 (password reset, profile editing, cloud image storage, a real multi-drawing
 dashboard) — whichever the user prefers next.
+
+## Priority 3 (continued) — Closing every remaining gap
+
+**Status**: Done. Every item previously listed as a Priority 3 gap
+(password reset, profile editing, cloud image storage, multi-drawing
+dashboard) is now built and tested against the real Supabase project,
+closing out Priority 3 before moving to Priority 5.
+
+### 1. What was built
+
+**Password reset**: "Forgot password?" on the sign-in form → email-only
+request form → `authStore.ts#requestPasswordReset`
+(`resetPasswordForEmail`). A `'PASSWORD_RECOVERY'` auth event (from
+clicking the email link) sets `isPasswordRecovery`, which a small `App.tsx`
+effect uses to force the sign-in dialog open into a dedicated "set a new
+password" form (`updatePassword`). Full design in `authentication.md` §6.
+
+**Profile editing**: a "Profile" dialog (display name + avatar URL, the
+latter a plain link field, not an upload) backed by `authStore.ts
+#updateProfile`. `authentication.md` §7.
+
+**Multi-drawing dashboard**: "My Drawings" — list every cloud drawing the
+account owns, create new, open a different one (replacing the local scene
+and repointing the sync engine via the new `setCurrentDrawing`), rename,
+soft-delete. `persistence/dashboard.ts`, `components/Dashboard/`.
+`cloud-sync.md` §8, scope reasoning in `technical-decisions.md` §18.
+
+**Cloud image storage**: image blobs upload to the `drawing-files` bucket
+on push (`uploadImagesForPush`) and download-and-cache locally on pull
+(`ensureImagesAvailableLocally`), used by both sign-in reconcile and the
+dashboard's "open." `persistence/imageStorage.ts`. `cloud-sync.md` §7.
+
+### 2. A real bug caught by testing, not just reading the code
+
+The dashboard's drawing-title field was an uncontrolled `<input
+defaultValue={...}>`. The first test of renaming (calling the DOM's
+`.blur()` method directly rather than a real click-elsewhere) appeared to
+show the rename completely failing — the server's title stayed unchanged.
+Switching to a genuine interaction (clicking a different element to blur)
+proved the rename itself worked correctly the whole time; the synthetic
+`.blur()` call simply hadn't triggered React's synthetic `onBlur` the way
+real browser focus-change behavior does. That detour surfaced a real,
+separate problem worth fixing anyway: because the input was uncontrolled,
+a *genuinely* failed rename (a real network error, say) would leave the
+input silently showing text the server never accepted, implying success
+that never happened. Fixed by keying the input on
+`` `${drawing.id}-${drawing.title}` `` (forcing a remount — and therefore a
+reset to the server-confirmed `defaultValue` — whenever the title actually
+changes) and by having `renameDrawing` return `{ error }` so a real failure
+surfaces via `setStatusMessage` instead of being swallowed. Full account in
+`cloud-sync.md` §8.
+
+### 3. Tested — against the real Supabase project throughout
+
+Password reset: `requestPasswordReset` succeeds against the real project
+(no error, "check your email" shown); the recovery-landing UI (forced
+dialog, "set new password" form) was verified by setting
+`isPasswordRecovery: true` directly on the live store via the dev hook,
+since the actual email-click redirect needs Supabase dashboard
+configuration (the Site URL / redirect allow-list) the user hasn't
+finished yet — same caveat already on record for email confirmation.
+
+Profile editing: updated both fields through the real dialog, confirmed
+via direct SQL that the `profiles` row changed.
+
+Dashboard: created a new drawing (canvas cleared, old drawing's content
+confirmed untouched via SQL), drew in the new one (confirmed via SQL it
+synced to the *new* row, not the old one), renamed through the real input
+(confirmed via SQL), opened a different drawing from the list (confirmed
+its content reappeared on canvas), deleted one (confirmed soft-deleted via
+SQL, disappeared from the list).
+
+Cloud image storage: created a test image element, confirmed via direct
+SQL against `storage.objects` that its blob uploaded to the exact expected
+path with correct mimetype/size. Then the same fresh-device honesty check
+already established for drawing content: signed out, wiped local
+IndexedDB (including the file-blob store this time) and the sync-cache
+`localStorage` keys, reloaded, signed back in — the image reappeared,
+and a direct `loadFileBlob` call confirmed it was genuinely re-cached
+locally (same `fileId`, same byte size), not rendered from leftover
+in-memory state.
+
+No console errors across any of this session's testing.
+
+### 4. Files changed
+
+New: `persistence/{dashboard.ts,imageStorage.ts}`,
+`components/Dashboard/{DashboardDialogContent.tsx,Dashboard.module.css}`,
+`components/Auth/ProfileDialogContent.tsx`. Modified: `state/authStore.ts`
+(`avatarUrl`, `isPasswordRecovery`, `requestPasswordReset`,
+`updatePassword`, `updateProfile`), `state/uiStore.ts` (`'profile'`/
+`'dashboard'` dialog types), `App.tsx` (forces the auth dialog open on
+password recovery), `components/Auth/{AuthDialogContent.tsx,Auth.module
+.css}` (reset-password mode, recovery form, "Forgot password?" link),
+`persistence/cloudSync.ts` (`setCurrentDrawing`, `getCurrentDrawingId`,
+image upload/download wiring in `pushNow`/`applyCloudRow`),
+`components/{StatusBar/StatusBar.tsx,CommandPalette/commands.ts,
+Dialogs/DialogHost.tsx,icons.tsx}`.
+
+### 5. What's still honestly not done
+
+Google/OAuth sign-in (needs credentials the user hasn't provided). The
+password-reset email's redirect link needs the Supabase dashboard's Site
+URL / redirect allow-list configured before the full click-through works
+end to end — a user-side dashboard task, not a code gap. Real-time
+collaboration is Priority 5, a separate mission phase, not attempted here.
+
+### 6. Next action
+
+Every Priority 3 gap on record is now closed. Next: Priority 5
+(collaboration), per the user's stated plan to finish Priority 3 first.

@@ -9,8 +9,17 @@ import { reconcileOnSignIn } from './persistence/cloudSync'
 function App() {
   const theme = useUiStore((s) => s.theme)
   const motionPreference = useUiStore((s) => s.motionPreference)
+  const isPasswordRecovery = useAuthStore((s) => s.isPasswordRecovery)
   const [ready, setReady] = useState(false)
   useKeyboardShortcuts()
+
+  // Clicking a password-reset email link lands back here with a recovery session — there's no
+  // other reasonable place for that to go, so force the sign-in dialog open; it shows the
+  // "set a new password" form instead of the normal sign-in form whenever this is true (see
+  // AuthDialogContent).
+  useEffect(() => {
+    if (isPasswordRecovery) useUiStore.getState().setDialog('auth')
+  }, [isPasswordRecovery])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
