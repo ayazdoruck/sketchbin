@@ -667,10 +667,150 @@ uiStore.ts` (`polygonSides`), `components/icons.tsx` (`PolygonIcon`),
 PropertiesPanel.tsx` (Sides slider), `components/CommandPalette/
 commands.ts`, `components/Dialogs/DialogHost.tsx`.
 
-### 4. Next action
+### 4. Next action (superseded — see below)
 
 Continue with the remaining deferred Priority 4 items: rulers and
 alignment/snap guides next (the latter previously flagged as the
 highest-value remaining gap for canvas usability), then templates; frame and
 a reusable element library remain the most likely to stay deferred again if
 time runs short.
+
+## Priority 4 (continued) — Rulers
+
+**Status**: Done.
+
+### 1. What was built
+
+Horizontal and vertical tick-marked ruler bars (`components/Canvas/
+Rulers.tsx`), toggled via "Show/Hide rulers" in the app menu and command
+palette (`uiStore.isRulersVisible`), same pattern as the existing grid
+toggle. Each ruler is a small `<canvas>` drawing adaptive "nice" tick
+spacing (1/2/5 × a power of ten, chosen so on-screen spacing between major
+ticks stays roughly 80px regardless of zoom — the same idea chart axis
+libraries use) with numeric labels at major ticks, the vertical ruler's text
+rotated −90°.
+
+**Layout decision**: rulers genuinely reserve screen space via a CSS grid
+(`CanvasStage.module.css`'s `.stage` became a 2×2 grid: corner / h-ruler /
+v-ruler / canvas-area) rather than overlaying on top of the drawable canvas.
+This required pulling the existing `<canvas>` + `TextEditorOverlay` +
+coordinate readout into a new inner `.canvasArea` wrapper div, and
+retargeting the resize observer from the outer stage to that inner wrapper
+— otherwise the canvas's own pixel size wouldn't shrink to make room for the
+ruler strips, and (more importantly) the ruler strips would sit on top of
+the canvas and silently swallow pointer events meant for drawing near the
+edges.
+
+### 2. Tested
+
+`tsc -b` clean, 56/56 tests (unchanged — no new unit tests; the geometry is
+a presentational tick-spacing calculation, not scene logic, and was verified
+by eye instead). `npm run build` clean.
+
+Live browser verification: toggled rulers on via the app menu, confirmed
+both bars render with correct tick/label spacing at 100% zoom; confirmed the
+canvas's own drawable area visibly shrank to make room (not just rulers
+drawn on top). No console errors.
+
+### 3. Files changed
+
+New: `components/Canvas/{Rulers.tsx,Rulers.module.css}`. Modified:
+`state/uiStore.ts` (`isRulersVisible`/`toggleRulers`), `components/Canvas/
+CanvasStage.{tsx,module.css}` (grid restructure), `components/StatusBar/
+StatusBar.tsx`, `components/CommandPalette/commands.ts`.
+
+## Priority 3 — Accounts and Cloud
+
+**Status**: Done for the slice taken on (email/password auth + one-drawing
+cloud sync); see `feature-inventory.md`'s Priority 3 table for the full
+breakdown of what's built vs. not (Google sign-in, cloud image storage, a
+multi-drawing dashboard are explicitly deferred, not attempted shallowly).
+
+Began only after the user supplied real Supabase credentials and had
+already chosen and provisioned the backend themselves (project `sketchbin`,
+schema, RLS, and storage bucket all pre-built) — per the mission's own rule,
+this was still explained back in Turkish before implementation started,
+covering the client-side architecture being proposed (opt-in auth, cloud
+sync layered on the existing local autosave, version-based conflict
+handling) since the user's message was a direction to proceed, not a
+request to design the backend from scratch.
+
+### 1. What was built
+
+`.env`/`.env.example` (real secrets never committed — `.gitignore` updated),
+`@supabase/supabase-js`, `lib/supabaseClient.ts` (degrades to local-only if
+unconfigured), `state/authStore.ts`, an opt-in sign-in/sign-up dialog
+(`components/Auth/`), and `persistence/cloudSync.ts` (push/pull layered on
+the existing local autosave, version-gated optimistic concurrency, a
+conflict dialog for genuine divergence). Full design rationale in
+`authentication.md` and `cloud-sync.md`; schema details (verified directly
+against the live Supabase project, not assumed) in `database-schema.md`.
+
+### 2. Two real bugs found and fixed via live testing
+
+Both are documented in depth in `authentication.md` §4 and `cloud-sync.md`
+§3–4 — summarized here:
+
+- **A stale global "awaiting email confirmation" flag** leaked across
+  dialog opens, showing a blank email in the "check your email" message on
+  a later, unrelated sign-in attempt. Fixed by moving it to local component
+  state (naturally resets on remount) instead of global store state.
+- **A React StrictMode double-invoke race** in two of `App.tsx`'s effects
+  (auth init and autosave) left duplicate subscriptions running — observed
+  as the cloud drawing's `version` jumping by 2 for one real edit, and by 1+
+  on a plain reload with zero changes, both confirmed via direct SQL
+  inspection of the live `drawings` table rather than assumed from the UI.
+  Fixed with the standard "cancelled flag" pattern so an effect's async
+  completion can't act after its own cleanup has already run.
+- A **third, design-level issue** (not a StrictMode artifact): reconcile
+  originally compared the cloud row's `updated_at` against local IndexedDB's
+  timestamp to decide "which side is newer," which falsely flagged a
+  conflict on nearly every reload — the local (500ms) and cloud (1500ms)
+  autosave pipelines persist the same edit at genuinely different times, so
+  comparing their timestamps doesn't mean what it looks like it means. Fixed
+  by tracking the last cloud `version` this device has actually synced
+  (persisted in `localStorage`, not just in memory) and comparing versions
+  instead — see `cloud-sync.md` §4 for the full reasoning.
+
+### 3. Tested — against the real Supabase project, not assumed
+
+Sign-up (confirmed a real `auth.users` row + auto-created `profiles` row via
+SQL), the "check your email" state, sign-in correctly rejected for an
+unconfirmed account with Supabase's own error message, and — after the user
+manually clicked the real confirmation email and confirmed it — a full
+sign-in with session persistence across reload. Cloud push verified via
+direct SQL inspection to increment `version` by exactly 1 for one real
+edit (and by exactly 0 on a reload with no changes, confirming the
+StrictMode fix held). Cloud pull verified as an honest fresh-device
+simulation: signed out, cleared local IndexedDB and the sync-cache
+`localStorage` keys, reloaded, signed back in — the drawing reappeared
+automatically from the cloud with `cloudSyncStatus: 'synced'` and no
+console errors.
+
+**Not tested**: Google/OAuth sign-in and password reset (neither is built),
+and a true concurrent-edit conflict from two simultaneously open sessions
+(the conflict *dialog* and its version-gating were verified directly via
+the dev store hooks and SQL rather than by actually racing two browser
+sessions against each other).
+
+### 4. Files changed
+
+New: `.env.example`, `lib/supabaseClient.ts`, `state/authStore.ts`,
+`components/Auth/{AuthDialogContent.tsx,Auth.module.css}`,
+`persistence/cloudSync.ts`, `docs/{database-schema.md,authentication.md,
+cloud-sync.md}`. Modified: `.gitignore`, `package.json`, `App.tsx`,
+`state/uiStore.ts` (`cloudSyncStatus`, `'auth'`/`'cloud-conflict'` dialog
+types), `persistence/autosave.ts` (cloud push hook, StrictMode fix),
+`components/StatusBar/StatusBar.tsx`, `components/CommandPalette/
+commands.ts`, `components/Dialogs/DialogHost.tsx`, `components/SaveStatus/
+SaveStatusIndicator.{tsx,module.css}`, `components/icons.tsx` (`UserIcon`),
+`debug/devTools.ts` (exposed `auth` store for manual QA).
+
+### 5. Next action
+
+Password reset and a profile-editing UI are the smallest remaining gaps in
+what's already built; cloud image storage (the bucket/RLS already exist)
+and a real multi-drawing dashboard are the larger pieces of unfinished
+Priority 3 scope. Otherwise, back to the remaining Priority 4 items
+(alignment/snap guides, templates, frame, reusable element library) or
+Priority 5 (collaboration) — whichever the user prefers next.

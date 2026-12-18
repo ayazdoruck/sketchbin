@@ -43,14 +43,17 @@ mission specifically, starting from Priority 1.
 
 | Item | Status | Note |
 |---|---|---|
-| Backend/database architecture decision | Not started | Requires explaining the proposed approach in Turkish first, per the mission's own rule, before implementing |
-| Authentication (registration/login/logout/reset/etc.) | Not started | |
-| User profiles | Not started | |
-| Database architecture | Not started | |
-| Cloud drawing storage | Not started | Currently: IndexedDB only, browser-local, single device |
-| Autosave (cloud) | Not started | Currently: local autosave only (`persistence/autosave.ts`) |
-| Offline-first sync | Not started | |
-| Cross-device access | Not started | |
+| Backend/database architecture decision | Done | Supabase, chosen and provisioned by the user (project `sketchbin`, `eu-central-1`); schema verified directly against the live project before any client code was written — see `database-schema.md` |
+| Authentication (registration/login/logout) | Done | Email/password via Supabase Auth, opt-in (StatusBar menu / command palette "Sign in"), never gates the canvas — see `authentication.md`. Password reset not built yet |
+| User profiles | Partial | `profiles` row auto-created on sign-up, read for display name; no profile-editing UI yet |
+| Database architecture | Done | See `database-schema.md` — `profiles` + `drawings` (RLS-scoped, optimistic-concurrency `version` column) + a private `drawing-files` storage bucket |
+| Cloud drawing storage | Done (one drawing per account) | See `cloud-sync.md` §1 for why one, not a multi-drawing dashboard, in this pass |
+| Autosave (cloud) | Done | Debounced push layered on the existing local autosave subscription, verified via live SQL inspection to increment `version` by exactly 1 per real edit — see `cloud-sync.md` §2–3 |
+| Offline-first sync | Partial | Version-gated optimistic concurrency + a conflict dialog for genuine divergence (see `cloud-sync.md` §4–5); no offline write queue — a push attempted with no network simply fails and reports `cloudSyncStatus: 'error'`, retried on the next debounced change rather than automatically retried in the background |
+| Cross-device access | Done | Verified live: sign in on a cleared ("fresh device") local state correctly pulls the cloud drawing down — see `cloud-sync.md` §6 |
+| Google/OAuth sign-in | Not started | Needs separate OAuth credentials the user hasn't provided |
+| Cloud image storage | Not started | `drawing-files` bucket + RLS exist and are verified correct; nothing uploads to it yet — `ImageElement` blobs are still IndexedDB-only |
+| Multi-drawing dashboard | Not started | The `drawings` schema already supports it (no unique constraint on `owner_id`); only the client's single-drawing assumption would need to change |
 
 ## Priority 4 — Drawing Features
 
@@ -67,7 +70,7 @@ mission specifically, starting from Priority 1.
 | Lock/unlock | Done | Properties panel + right-click menu; locked elements are skipped by click/marquee/select-all but still right-clickable (to unlock); Delete (button and keyboard) skips locked elements |
 | Cut | Done | Ctrl+X and right-click menu; copies then deletes (skipping locked elements) |
 | Alignment guides / snapping | Not started | Angle-snap (Shift, 15°) exists; snap-to-other-elements and snap-to-grid do not |
-| Rulers | Not started | |
+| Rulers | Done | Horizontal/vertical tick-marked bars, genuinely reserved screen space (not overlaid on the canvas, so they never steal pointer events) via a CSS grid layout; toggled from the app menu/command palette like the grid — see `progress.md` Priority 4 entry |
 | Coordinate readout | Done | Live cursor scene-position pill, bottom-right of the canvas |
 | Canvas background customization | Done | Preset swatches + custom color picker in the app menu; persisted/exported with the drawing; PNG/SVG export honor it (and a genuine pre-existing PNG-transparency bug was found and fixed in the process — see `technical-decisions.md` §13) |
 | Templates | Not started | |

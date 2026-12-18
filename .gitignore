@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# Real secrets live only here, never committed. See .env.example for the placeholder shape.
+.env
+.env.*
+!.env.example
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

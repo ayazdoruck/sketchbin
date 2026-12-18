@@ -2,11 +2,16 @@
 
 ## 1. Overview
 
-Sketchbin is a client-only, single-page web application. There is no backend: every
-drawing lives in the browser (in-memory while editing, persisted to IndexedDB for
-autosave), and every feature — drawing, selection, history, export — runs entirely
-on the client. This keeps the product simple to run, host, and reason about, and
-matches the brief's "local-first" persistence requirement.
+Sketchbin is a client-only, single-page web application with an *optional*
+backend. Every drawing lives in the browser first (in-memory while editing,
+persisted to IndexedDB for autosave) and every core feature — drawing,
+selection, history, export — runs entirely on the client with zero
+configuration. A Supabase backend (Postgres + Auth + Storage, provisioned by
+the user — see `database-schema.md`) adds opt-in accounts and cross-device
+cloud sync on top of that, layered on rather than replacing the local-first
+model: the app is fully functional with no `.env` file at all, and signing
+in is reached only through an explicit menu action, never a gate. See
+`authentication.md` and `cloud-sync.md` for that layer.
 
 The codebase is organized into five layers, each with a single responsibility and a
 one-way dependency direction (a layer may depend on layers to its left, never to

@@ -10,6 +10,7 @@ import { pickAndStoreImage } from '../../persistence/imageImport'
 import { createImage } from '../../engine/elements/factory'
 import type { Point } from '../../types/elements'
 import { TextEditorOverlay } from './TextEditorOverlay'
+import { Rulers } from './Rulers'
 import styles from './CanvasStage.module.css'
 
 const isEditableTarget = (target: EventTarget | null): boolean =>
@@ -26,6 +27,7 @@ export const CanvasStage = () => {
   const [cursor, setCursor] = useState('default')
   const [showCoords, setShowCoords] = useState(false)
   const coordRef = useRef<HTMLSpanElement>(null)
+  const [canvasSize, setCanvasSizeState] = useState({ width: 0, height: 0 })
 
   const elements = useSceneStore((s) => s.elements)
   const elementOrder = useSceneStore((s) => s.elementOrder)
@@ -37,6 +39,7 @@ export const CanvasStage = () => {
   const viewport = useUiStore((s) => s.viewport)
   const theme = useUiStore((s) => s.theme)
   const isGridVisible = useUiStore((s) => s.isGridVisible)
+  const isRulersVisible = useUiStore((s) => s.isRulersVisible)
   const activeTool = useUiStore((s) => s.activeTool)
   const toolLocked = useUiStore((s) => s.toolLocked)
   const setActiveTool = useUiStore((s) => s.setActiveTool)
@@ -112,11 +115,15 @@ export const CanvasStage = () => {
     if (!canvas || !container) return
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0]
-      if (entry) setCanvasSize(entry.contentRect.width, entry.contentRect.height)
+      if (entry) {
+        setCanvasSize(entry.contentRect.width, entry.contentRect.height)
+        setCanvasSizeState({ width: entry.contentRect.width, height: entry.contentRect.height })
+      }
       draw()
     })
     observer.observe(container)
     setCanvasSize(container.clientWidth, container.clientHeight)
+    setCanvasSizeState({ width: container.clientWidth, height: container.clientHeight })
     return () => observer.disconnect()
   }, [draw])
 
@@ -249,27 +256,30 @@ export const CanvasStage = () => {
   }, [])
 
   return (
-    <div ref={containerRef} className={styles.stage}>
-      <canvas
-        ref={canvasRef}
-        className={styles.canvas}
-        style={{ cursor }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerEnter={() => setShowCoords(true)}
-        onPointerLeave={() => setShowCoords(false)}
-        onDoubleClick={handleDoubleClick}
-        onContextMenu={handleContextMenu}
-        role="img"
-        aria-label="Drawing canvas"
-      />
-      <TextEditorOverlay />
-      {showCoords && (
-        <div className={styles.coordReadout} aria-hidden="true">
-          <span ref={coordRef}>0, 0</span>
-        </div>
-      )}
+    <div className={styles.stage} data-rulers={isRulersVisible}>
+      {isRulersVisible && <Rulers width={canvasSize.width} height={canvasSize.height} viewport={viewport} theme={theme} />}
+      <div ref={containerRef} className={styles.canvasArea}>
+        <canvas
+          ref={canvasRef}
+          className={styles.canvas}
+          style={{ cursor }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerEnter={() => setShowCoords(true)}
+          onPointerLeave={() => setShowCoords(false)}
+          onDoubleClick={handleDoubleClick}
+          onContextMenu={handleContextMenu}
+          role="img"
+          aria-label="Drawing canvas"
+        />
+        <TextEditorOverlay />
+        {showCoords && (
+          <div className={styles.coordReadout} aria-hidden="true">
+            <span ref={coordRef}>0, 0</span>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

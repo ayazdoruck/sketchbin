@@ -1,5 +1,7 @@
 import { useSceneStore } from '../../state/sceneStore'
 import { useUiStore, type ToolType } from '../../state/uiStore'
+import { useAuthStore } from '../../state/authStore'
+import { isSupabaseConfigured } from '../../lib/supabaseClient'
 import { duplicateElement } from '../../engine/elements/factory'
 import { copyToClipboard, readClipboardElements } from '../../utils/clipboard'
 import { exportToJson, exportToPng, exportToSvg, downloadBlob } from '../../persistence/exportImport'
@@ -163,6 +165,7 @@ export const buildCommands = (): Command[] => {
     { id: 'zoom-reset', label: 'Reset zoom to 100%', category: 'View', shortcut: 'Ctrl+0', run: () => resetZoomTo100() },
     { id: 'zoom-fit', label: 'Fit to screen', category: 'View', shortcut: 'Shift+1', run: () => fitToScreen() },
     { id: 'toggle-grid', label: ui.isGridVisible ? 'Hide grid' : 'Show grid', category: 'View', run: () => ui.toggleGrid() },
+    { id: 'toggle-rulers', label: ui.isRulersVisible ? 'Hide rulers' : 'Show rulers', category: 'View', run: () => ui.toggleRulers() },
     {
       id: 'toggle-theme',
       label: ui.theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme',
@@ -228,6 +231,15 @@ export const buildCommands = (): Command[] => {
   )
 
   commands.push({ id: 'shortcuts', label: 'Keyboard shortcuts', category: 'Help', shortcut: '?', run: () => ui.setDialog('shortcuts') })
+
+  if (isSupabaseConfigured) {
+    const auth = useAuthStore.getState()
+    if (auth.status === 'signed-in') {
+      commands.push({ id: 'sign-out', label: 'Sign out', category: 'File', keywords: 'account cloud', run: () => void auth.signOut() })
+    } else {
+      commands.push({ id: 'sign-in', label: 'Sign in / Create account', category: 'File', keywords: 'account cloud login', run: () => ui.setDialog('auth') })
+    }
+  }
 
   return commands
 }

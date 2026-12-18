@@ -254,6 +254,13 @@ export const AlertIcon = () => (
   </svg>
 )
 
+export const UserIcon = () => (
+  <svg {...base} width={16} height={16}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7" />
+  </svg>
+)
+
 export const SearchIcon = () => (
   <svg {...base} width={16} height={16}>
     <circle cx="11" cy="11" r="7" />

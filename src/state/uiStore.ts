@@ -32,6 +32,11 @@ export type ThemeMode = 'light' | 'dark'
  * will extend (adding e.g. 'offline'/'sync-pending') rather than a one-off local-only concept. */
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
+/** Local IndexedDB autosave and cloud sync are two independent pipelines — reported separately
+ * rather than merged into `SaveStatus`, since a signed-in user can have "saved locally, cloud sync
+ * failed" (bad network) or vice versa, and collapsing both into one status would hide that. */
+export type CloudSyncStatus = 'idle' | 'syncing' | 'synced' | 'error' | 'conflict'
+
 /** 'system' follows the OS `prefers-reduced-motion` media query; 'reduced'/'full' are explicit
  * user overrides from the app menu, and win regardless of what the OS reports. */
 export type MotionPreference = 'system' | 'reduced' | 'full'
@@ -48,12 +53,14 @@ interface UiState {
   theme: ThemeMode
   motionPreference: MotionPreference
   isGridVisible: boolean
+  isRulersVisible: boolean
   contextMenu: { x: number; y: number } | null
-  dialog: 'shortcuts' | 'clear-confirm' | null
+  dialog: 'shortcuts' | 'clear-confirm' | 'auth' | 'cloud-conflict' | null
   commandPaletteOpen: boolean
   statusMessage: string | null
   saveStatus: SaveStatus
   lastSavedAt: number | null
+  cloudSyncStatus: CloudSyncStatus
 
   setActiveTool: (tool: ToolType) => void
   setToolLocked: (locked: boolean) => void
@@ -67,11 +74,13 @@ interface UiState {
    * 'reduced', or chose 'system' and the OS itself currently reports prefers-reduced-motion. */
   isReducedMotionActive: () => boolean
   toggleGrid: () => void
+  toggleRulers: () => void
   setContextMenu: (menu: { x: number; y: number } | null) => void
   setDialog: (dialog: UiState['dialog']) => void
   setCommandPaletteOpen: (open: boolean) => void
   setStatusMessage: (message: string | null) => void
   setSaveStatus: (status: SaveStatus) => void
+  setCloudSyncStatus: (status: CloudSyncStatus) => void
 }
 
 const prefersDark =
@@ -105,12 +114,14 @@ export const useUiStore = create<UiState>((set, get) => ({
   theme: initialTheme,
   motionPreference: savedPrefs.motionPreference ?? 'system',
   isGridVisible: false,
+  isRulersVisible: false,
   contextMenu: null,
   dialog: null,
   commandPaletteOpen: false,
   statusMessage: null,
   saveStatus: 'idle',
   lastSavedAt: null,
+  cloudSyncStatus: 'idle',
 
   setActiveTool: (tool) => set({ activeTool: tool, contextMenu: null }),
   setToolLocked: (locked) => set({ toolLocked: locked }),
@@ -139,9 +150,11 @@ export const useUiStore = create<UiState>((set, get) => ({
     return systemPrefersReducedMotion()
   },
   toggleGrid: () => set((s) => ({ isGridVisible: !s.isGridVisible })),
+  toggleRulers: () => set((s) => ({ isRulersVisible: !s.isRulersVisible })),
   setContextMenu: (menu) => set({ contextMenu: menu }),
   setDialog: (dialog) => set({ dialog }),
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
   setStatusMessage: (message) => set({ statusMessage: message }),
   setSaveStatus: (status) => set({ saveStatus: status, lastSavedAt: status === 'saved' ? Date.now() : get().lastSavedAt }),
+  setCloudSyncStatus: (status) => set({ cloudSyncStatus: status }),
 }))

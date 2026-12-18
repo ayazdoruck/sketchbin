@@ -1,6 +1,7 @@
 import { useSceneStore } from '../state/sceneStore'
 import { useUiStore } from '../state/uiStore'
 import { saveSceneToDb, loadSceneFromDb } from './db'
+import { scheduleCloudPush } from './cloudSync'
 import type { ElementMap } from '../types/elements'
 
 const AUTOSAVE_DELAY_MS = 500
@@ -50,10 +51,14 @@ export const startAutosave = (): (() => void) => {
       state.canvasBackgroundColor !== prev.canvasBackgroundColor
     ) {
       schedule()
+      scheduleCloudPush()
     }
   })
   const unsubUi = useUiStore.subscribe((state, prev) => {
-    if (state.viewport !== prev.viewport) schedule()
+    if (state.viewport !== prev.viewport) {
+      schedule()
+      scheduleCloudPush()
+    }
   })
 
   return () => {

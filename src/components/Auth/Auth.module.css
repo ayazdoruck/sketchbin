@@ -1,0 +1,81 @@
+.modeToggle {
+  display: flex;
+  gap: 2px;
+  background: var(--sb-bg-hover);
+  border-radius: var(--sb-radius-sm);
+  padding: 2px;
+  margin-bottom: var(--sb-space-4);
+}
+
+.modeButton {
+  flex: 1;
+  padding: 7px 10px;
+  border: none;
+  border-radius: calc(var(--sb-radius-sm) - 2px);
+  background: transparent;
+  color: var(--sb-text-secondary);
+  font-size: 13px;
+}
+
+.modeButton[data-active='true'] {
+  background: var(--sb-bg-surface);
+  color: var(--sb-text-primary);
+  box-shadow: var(--sb-shadow-sm);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sb-space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sb-text-secondary);
+}
+
+.input {
+  padding: 8px 10px;
+  border-radius: var(--sb-radius-sm);
+  border: 1px solid var(--sb-border-strong);
+  background: var(--sb-bg-app);
+  color: var(--sb-text-primary);
+  font-size: 13px;
+  font-family: var(--sb-font-sans);
+}
+
+.input:focus {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: -1px;
+}
+
+.error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--sb-danger);
+}
+
+.primaryButton {
+  padding: 8px 16px;
+  border-radius: var(--sb-radius-sm);
+  border: 1px solid var(--sb-accent);
+  background: var(--sb-accent);
+  color: var(--sb-accent-contrast);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.primaryButton:hover:not(:disabled) {
+  background: var(--sb-accent-hover);
+}
+
+.primaryButton:disabled {
+  opacity: 0.6;
+}

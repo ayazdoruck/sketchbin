@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useSceneStore } from '../../state/sceneStore'
 import { useUiStore } from '../../state/uiStore'
+import { useAuthStore } from '../../state/authStore'
+import { isSupabaseConfigured } from '../../lib/supabaseClient'
 import { exportToJson, exportToPng, exportToSvg, downloadBlob } from '../../persistence/exportImport'
 import { openSketchbinFilePicker } from '../../persistence/importFlow'
 import { usePresence } from '../../hooks/usePresence'
-import { CheckIcon, DownloadIcon, MenuIcon, MoonIcon, RedoIcon, SearchIcon, SunIcon, TrashIcon, UndoIcon, UploadIcon } from '../icons'
+import { CheckIcon, DownloadIcon, MenuIcon, MoonIcon, RedoIcon, SearchIcon, SunIcon, TrashIcon, UndoIcon, UploadIcon, UserIcon } from '../icons'
 import styles from './StatusBar.module.css'
 
 const CANVAS_BACKGROUNDS = ['transparent', '#ffffff', '#f5f5f4', '#fef3c7', '#e0f2fe', '#1e1e2e']
@@ -26,11 +28,17 @@ export const StatusBar = () => {
   const toggleTheme = useUiStore((s) => s.toggleTheme)
   const isGridVisible = useUiStore((s) => s.isGridVisible)
   const toggleGrid = useUiStore((s) => s.toggleGrid)
+  const isRulersVisible = useUiStore((s) => s.isRulersVisible)
+  const toggleRulers = useUiStore((s) => s.toggleRulers)
   const setMotionPreference = useUiStore((s) => s.setMotionPreference)
   const isReducedMotionActive = useUiStore((s) => s.isReducedMotionActive())
   const setDialog = useUiStore((s) => s.setDialog)
   const setStatusMessage = useUiStore((s) => s.setStatusMessage)
   const setCommandPaletteOpen = useUiStore((s) => s.setCommandPaletteOpen)
+  const authStatus = useAuthStore((s) => s.status)
+  const authEmail = useAuthStore((s) => s.email)
+  const authDisplayName = useAuthStore((s) => s.displayName)
+  const signOut = useAuthStore((s) => s.signOut)
 
   const closeMenu = () => setMenuOpen(false)
 
@@ -99,6 +107,37 @@ export const StatusBar = () => {
                 <span className={styles.menuShortcut}>Ctrl+K</span>
               </button>
               <div className={styles.menuDivider} />
+              {isSupabaseConfigured && authStatus === 'signed-in' && (
+                <>
+                  <div className={styles.menuSectionLabel}>{authDisplayName ?? authEmail}</div>
+                  <button
+                    type="button"
+                    className={styles.menuItem}
+                    onClick={() => {
+                      closeMenu()
+                      void signOut()
+                    }}
+                  >
+                    <UserIcon /> Sign out
+                  </button>
+                  <div className={styles.menuDivider} />
+                </>
+              )}
+              {isSupabaseConfigured && authStatus === 'signed-out' && (
+                <>
+                  <button
+                    type="button"
+                    className={styles.menuItem}
+                    onClick={() => {
+                      closeMenu()
+                      setDialog('auth')
+                    }}
+                  >
+                    <UserIcon /> Sign in / Create account
+                  </button>
+                  <div className={styles.menuDivider} />
+                </>
+              )}
               <button type="button" className={styles.menuItem} onClick={handleExportPng}>
                 <DownloadIcon /> Export as PNG
               </button>
@@ -124,6 +163,9 @@ export const StatusBar = () => {
               </button>
               <button type="button" className={styles.menuItem} onClick={toggleGrid}>
                 ⊞ {isGridVisible ? 'Hide grid' : 'Show grid'}
+              </button>
+              <button type="button" className={styles.menuItem} onClick={toggleRulers}>
+                ⊢ {isRulersVisible ? 'Hide rulers' : 'Show rulers'}
               </button>
               <div className={styles.menuSectionLabel}>Canvas background</div>
               <div className={styles.swatchRow}>

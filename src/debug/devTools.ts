@@ -1,5 +1,6 @@
 import { useSceneStore } from '../state/sceneStore'
 import { useUiStore } from '../state/uiStore'
+import { useAuthStore } from '../state/authStore'
 
 /**
  * Dev-only manual QA hook. Exposes the live store instances on `window.__sketchbinDev` so they can
@@ -13,5 +14,6 @@ export const installDevTools = (): void => {
   ;(window as unknown as { __sketchbinDev: Record<string, unknown> }).__sketchbinDev = {
     scene: useSceneStore,
     ui: useUiStore,
+    auth: useAuthStore,
   }
 }

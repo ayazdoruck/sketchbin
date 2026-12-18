@@ -312,3 +312,32 @@ follows the same "carries forward across tool uses" behavior as every actual
 style default — the properties-panel slider updates it for whichever polygon
 is selected (if any) and also for the *next* polygon the tool creates,
 mirroring `applyStyle`'s dual effect exactly.
+
+## 15. Backend: Supabase, chosen and provisioned by the user
+
+**Chosen**: Supabase (hosted Postgres + Auth + Storage), not built or
+selected by this session — the user provisioned the project, schema, RLS
+policies, and storage bucket themselves and supplied real credentials. This
+session's role was to verify that schema directly against the live project
+(`list_tables`, `pg_policies`, `storage.buckets` — see `database-schema.md`)
+before writing any client code against it, rather than trust the
+description alone, and to explain the proposed *client-side* architecture
+back in Turkish before implementing (opt-in auth, cloud sync layered on the
+existing local autosave, version-based conflict handling) per the mission's
+rule on explaining significant structural changes.
+
+**Why this still mattered to verify rather than just build against the
+description**: the schema the user described (profiles, drawings with a
+version column, a private storage bucket) matched what was actually
+provisioned exactly, but confirming that first — rather than assuming it —
+is what made it possible to write `database-schema.md` as ground truth
+instead of a restatement of someone's claim, and caught the RLS policies'
+exact `storage.foldername(name)[1] = auth.uid()` path convention before any
+upload code could get it wrong.
+
+**Full reasoning for the client-side sync design** (one drawing per account
+for now despite the schema supporting many, version-based conflict
+detection instead of timestamp comparison, and two real StrictMode-related
+bugs found via live testing) lives in `cloud-sync.md` and
+`authentication.md` rather than duplicated here — both are referenced from
+`progress.md`'s Priority 3 entry.

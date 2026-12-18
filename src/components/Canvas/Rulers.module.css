@@ -1,0 +1,18 @@
+.corner {
+  grid-area: corner;
+  background: var(--sb-bg-surface);
+  border-right: 1px solid var(--sb-border);
+  border-bottom: 1px solid var(--sb-border);
+}
+
+.hRuler {
+  grid-area: hRuler;
+  display: block;
+  overflow: hidden;
+}
+
+.vRuler {
+  grid-area: vRuler;
+  display: block;
+  overflow: hidden;
+}

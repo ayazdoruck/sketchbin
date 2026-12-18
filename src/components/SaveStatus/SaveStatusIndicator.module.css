@@ -48,3 +48,18 @@
 .indicator[data-status='error'] .icon {
   color: var(--sb-danger);
 }
+
+.cloudDivider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--sb-border);
+}
+
+.icon[data-cloud-status='synced'] {
+  color: var(--sb-accent);
+}
+
+.icon[data-cloud-status='error'],
+.icon[data-cloud-status='conflict'] {
+  color: var(--sb-danger);
+}

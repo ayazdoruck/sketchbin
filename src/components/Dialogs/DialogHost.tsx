@@ -2,7 +2,9 @@ import { useRef } from 'react'
 import { useUiStore } from '../../state/uiStore'
 import { useSceneStore } from '../../state/sceneStore'
 import { clearDatabase } from '../../persistence/db'
+import { applyPendingCloudRow, dismissPendingCloudRow } from '../../persistence/cloudSync'
 import { usePresence } from '../../hooks/usePresence'
+import { AuthDialogContent } from '../Auth/AuthDialogContent'
 import { CloseIcon } from '../icons'
 import styles from './Dialog.module.css'
 
@@ -112,6 +114,38 @@ export const DialogHost = () => {
             </button>
             <button type="button" className={styles.dangerButton} onClick={() => void handleConfirmClear()}>
               Clear canvas
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activeDialog === 'auth' && (
+        <div className={styles.dialog} data-visible={isVisible} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Sign in">
+          <AuthDialogContent onClose={close} />
+        </div>
+      )}
+
+      {activeDialog === 'cloud-conflict' && (
+        <div
+          className={styles.dialog}
+          data-visible={isVisible}
+          onClick={(e) => e.stopPropagation()}
+          role="dialog"
+          aria-label="Cloud sync conflict"
+        >
+          <div className={styles.header}>
+            <h2 className={styles.title}>Newer drawing in the cloud</h2>
+          </div>
+          <p className={styles.body}>
+            This account has a cloud drawing that's newer than what's open right now, and the one open here has its own changes too. Load the
+            cloud version, or keep what's open here (it will overwrite the cloud copy on the next save)?
+          </p>
+          <div className={styles.actions}>
+            <button type="button" className={styles.secondaryButton} onClick={dismissPendingCloudRow}>
+              Keep this one
+            </button>
+            <button type="button" className={styles.dangerButton} onClick={applyPendingCloudRow}>
+              Load cloud version
             </button>
           </div>
         </div>
